@@ -1,0 +1,143 @@
+"""Gestures — A universal computer vision gesture recognition library."""
+
+import os
+# Suppress noisy TensorFlow / MediaPipe C++ warnings
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
+# Suppress Google Logging (used by MediaPipe)
+os.environ['GLOG_minloglevel'] = '2'
+# Suppress OpenCV MSMF backend warnings on Windows
+os.environ['OPENCV_LOG_LEVEL'] = 'SILENT'
+os.environ['OPENCV_VIDEOIO_DEBUG'] = '0'
+
+from gestures.core.config import VisionConfig
+from gestures.core.result import VisionResult
+from gestures.core.base_model import BaseVisionModel
+from gestures.core.types import Landmark, BBox
+from gestures.core.frame import Frame
+from gestures.core.frame_buffer import FrameBuffer
+from gestures.core.tracker import Tracker
+from gestures.core.events import GestureState, GestureEvent, EventManager
+from gestures.core.enums import HandGesture, FaceExpression, PoseAction
+from gestures.core.exceptions import GesturesError, ModelLoadError, DetectionError
+from gestures.core.logger import get_logger, enable_file_logging
+from gestures.models import ModelAsset, ModelLoader, get_model_loader, get_model_path
+
+from gestures.hand.hand_model import HandModel
+from gestures.hand.hand_landmarks import HandLandmarks
+from gestures.face.face_model import FaceModel
+from gestures.pose.pose_model import PoseModel
+from gestures.pipeline.pipeline import VisionPipeline
+from gestures.vision import Vision
+from gestures.registry import ModelRegistry, model_registry
+from gestures.input.camera import Camera
+from gestures.input.video import Video
+from gestures.input.image import Image
+
+from gestures.packs.base import GesturePack, GestureDefinition
+
+from gestures.drawing.overlay_drawer import OverlayManager, TextComponent, DynamicTextComponent
+from gestures.drawing.style import DrawingStyle
+
+from gestures.gesture.feature_extractor import FeatureExtractor, Features
+from gestures.gesture.classifier import (
+    ClassificationResult,
+    BaseGestureClassifier,
+    RuleBasedClassifier,
+    MLGestureClassifier,
+    SequenceGestureClassifier,
+    flatten_features,
+)
+from gestures.temporal import (
+    BaseTemporalClassifier,
+    FeatureFrame,
+    RuleBasedTemporalClassifier,
+    TemporalBuffer,
+    TemporalGestureEngine,
+    swipe_left,
+    swipe_right,
+    wave,
+)
+from gestures.core.processors import (
+    BasePostprocessor,
+    BasePreprocessor,
+    CallablePostprocessor,
+    CallablePreprocessor,
+)
+
+__version__ = "0.1.0"
+
+__all__ = [
+    # Core
+    "VisionConfig",
+    "VisionResult",
+    "BaseVisionModel",
+    "Landmark",
+    "BBox",
+    "Frame",
+    "FrameBuffer",
+    "Tracker",
+    "GestureState",
+    "GestureEvent",
+    "EventManager",
+    # Enums
+    "HandGesture",
+    "FaceExpression",
+    "PoseAction",
+    # Exceptions
+    "GesturesError",
+    "ModelLoadError",
+    "DetectionError",
+    # Models
+    "HandModel",
+    "HandLandmarks",
+    "FaceModel",
+    "PoseModel",
+    # Pipeline & Input
+    "VisionPipeline",
+    "Vision",
+    "Camera",
+    "Video",
+    "Image",
+    # Packs
+    "GesturePack",
+    "GestureDefinition",
+    # UI Components
+    "OverlayManager",
+    "TextComponent",
+    "DynamicTextComponent",
+    "DrawingStyle",
+    # Feature Extraction & Classification
+    "FeatureExtractor",
+    "Features",
+    "ClassificationResult",
+    "BaseGestureClassifier",
+    "RuleBasedClassifier",
+    "MLGestureClassifier",
+    "SequenceGestureClassifier",
+    "flatten_features",
+    # Temporal gestures
+    "BaseTemporalClassifier",
+    "FeatureFrame",
+    "RuleBasedTemporalClassifier",
+    "TemporalBuffer",
+    "TemporalGestureEngine",
+    "swipe_left",
+    "swipe_right",
+    "wave",
+    # Model creation and assets
+    "ModelRegistry",
+    "model_registry",
+    "ModelAsset",
+    "ModelLoader",
+    "get_model_loader",
+    # Processing hooks
+    "BasePreprocessor",
+    "BasePostprocessor",
+    "CallablePreprocessor",
+    "CallablePostprocessor",
+    # Utilities
+    "get_model_path",
+    "get_logger",
+    "enable_file_logging",
+]

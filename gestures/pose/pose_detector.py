@@ -1,0 +1,47 @@
+"""MediaPipe PoseLandmarker adapter kept behind the library's normalized API."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import cv2
+import mediapipe as mp
+
+from gestures.core.exceptions import ModelLoadError
+
+
+class MediaPipePoseDetector:
+    """Load and run a MediaPipe PoseLandmarker from a local task asset."""
+
+    def __init__(
+        self,
+        model_path: str | Path,
+        *,
+        num_poses: int = 1,
+        min_detection_confidence: float = 0.5,
+        min_presence_confidence: float = 0.5,
+        min_tracking_confidence: float = 0.5,
+    ) -> None:
+        path = Path(model_path)
+        if not path.is_file():
+            raise ModelLoadError(model_path=str(path), reason="Pose task file not found")
+
+        vision = mp.tasks.vision
+        options = vision.PoseLandmarkerOptions(
+            base_options=mp.tasks.BaseOptions(model_asset_path=str(path)),
+            running_mode=vision.RunningMode.IMAGE,
+            num_poses=num_poses,
+            min_pose_detection_confidence=min_detection_confidence,
+            min_pose_presence_confidence=min_presence_confidence,
+            min_tracking_confidence=min_tracking_confidence,
+        )
+        try:
+            self.detector = vision.PoseLandmarker.create_from_options(options)
+        except Exception as error:
+            raise ModelLoadError(model_path=str(path), reason=str(error)) from error
+
+    def detect(self, image):
+        """Run detection on an OpenCV BGR image."""
+        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+        return self.detector.detect(mp_image)
