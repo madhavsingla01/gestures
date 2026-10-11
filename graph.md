@@ -82,16 +82,21 @@ The pipeline manages the flow of `Frame` objects through multiple AI models.
     *   **Routes to Models**: It calls `.process()` or `.process_frame()` on every model registered to it (e.g., `HandModel`).
 *   **`FrameBuffer`**: A deque holding the last $N$ `Frame` objects. Used for sequence classification (e.g., swiping, waving).
 
-### 🧠 C. Models & Capabilities (`gestures.core.base_model`, `gestures.hand`)
+### 🧠 C. Models & Capabilities (`gestures.core.base_model`, `gestures.hand`, `gestures.face`)
 Models are the brains that extract raw data from pixels.
 
 *   **`BaseVisionModel`**: An abstract class defining the standard interface (`process`, `process_frame`, `draw`).
     *   It uses **Mixins** (`LandmarkCapability`, `BBoxCapability`, `GestureCapability`, `DrawingCapability`) so models only implement what they need.
-*   **`Tracker`**: When `VisionConfig(tracking=True)` is set, computes Euclidean distance between object centroids (e.g., wrists) across frames to assign a consistent `track_id`. This ensures "Hand 1" stays "Hand 1", enabling stable multi-hand gestures.
+*   **`Tracker`**: When `VisionConfig(tracking=True)` is set, computes Euclidean distance between object centroids across frames to assign a consistent `track_id`.
 *   **`HandModel`**: Inherits from `BaseVisionModel`.
-    *   **Uses `MediaPipeHandDetector`**: A clean wrapper around Google's MediaPipe that handles model loading and execution.
-    *   **Uses `Tracker`**: Automatically assigns and maintains `track_ids` for detected hands.
-    *   **Output**: Wraps raw MediaPipe data into rich `HandLandmarks` objects (which provide properties like `.index_tip` and `.distance_to()`).
+    *   **Uses `MediaPipeHandDetector`**: Wraps MediaPipe HandLandmarker.
+    *   **Uses `Tracker`**: Maintains `track_ids` for detected hands.
+    *   **Output**: Wraps raw data into `HandLandmarks` objects.
+*   **`FaceModel`**: Inherits from `BaseVisionModel`.
+    *   **Uses `MediaPipeFaceDetector`**: Wraps MediaPipe FaceLandmarker with bundled `face_landmarker.task`.
+    *   **Uses `Tracker`**: Maintains persistent `track_ids` for detected faces.
+    *   **Output**: Wraps 468/478 points into `FaceLandmarks`, extracts 52 ARKit blendshapes into `result.blendshapes`, and classifies expressions (`SMILE`, `SURPRISE`, `SAD`, `BLINK`, `WINK`, `NEUTRAL`).
+    *   **Events**: Dispatches `GestureState` lifecycle events via its `events` manager (`STARTED`, `ACTIVE`, `CHANGED`, `ENDED`).
 
 ### 📐 D. The Gesture Engine (`gestures.gesture`, `gestures.packs`)
 This is where raw coordinates become human-understandable actions.

@@ -94,28 +94,89 @@ class Vision:
         )
         return cls({"hand": hand_model})
 
+    @classmethod
+    def face(
+        cls,
+        *,
+        config: VisionConfig | None = None,
+        expressions: bool = True,
+        tracking: bool | None = None,
+        lighting_correction: bool | None = None,
+        noise_reduction: bool | None = None,
+        enhance_image: bool | None = None,
+        landmarks: bool = True,
+        annotations: bool = True,
+        enabled_expressions: Any = None,
+        **model_kwargs: Any,
+    ) -> Vision:
+        """Create a ready-to-run face pipeline with useful interactive defaults."""
+        if config is None:
+            config = VisionConfig(
+                landmark=landmarks,
+                gesture=expressions,
+                annotations=annotations,
+                tracking=True if tracking is None else tracking,
+                lighting_correction=bool(lighting_correction or enhance_image),
+                noise_reduction=bool(noise_reduction or enhance_image),
+                enhance_image=bool(enhance_image),
+            )
+        else:
+            updates: dict[str, Any] = {}
+            if tracking is not None:
+                updates["tracking"] = tracking
+            if lighting_correction is not None:
+                updates["lighting_correction"] = lighting_correction
+            if noise_reduction is not None:
+                updates["noise_reduction"] = noise_reduction
+            if enhance_image is not None:
+                updates["enhance_image"] = enhance_image
+                if enhance_image:
+                    updates["lighting_correction"] = True
+                    updates["noise_reduction"] = True
+            if updates:
+                config = replace(config, **updates)
+
+        face_model = model_registry.create(
+            "face",
+            config=config,
+            enabled_expressions=enabled_expressions,
+            **model_kwargs,
+        )
+        return cls({"face": face_model})
+
     @property
     def models(self) -> dict[str, Any]:
         """The pipeline's named model instances."""
         return self.pipeline.models
 
-    def model(self, name: str = "hand") -> Any:
+    def model(self, name: str | None = None) -> Any:
         """Return a configured model for advanced customization."""
+        if name is None:
+            if "hand" in self.models:
+                name = "hand"
+            elif "face" in self.models:
+                name = "face"
+            elif self.models:
+                name = next(iter(self.models))
+            else:
+                name = "hand"
         return self.models[name]
 
     def on(
         self,
-        gesture_name: str,
+        gesture_name: Any,
         state: GestureState,
         callback: Callable[[Any], None],
         *,
-        model: str = "hand",
+        model: str | None = None,
     ) -> Vision:
-        """Subscribe to a gesture lifecycle transition and return ``self``."""
-        event_source = getattr(self.model(model), "events", None)
+        """Subscribe to a gesture/expression lifecycle transition and return ``self``."""
+        target_model = self.model(model)
+        event_source = getattr(target_model, "events", None)
         if event_source is None:
-            raise TypeError(f"Model '{model}' does not expose gesture events.")
-        event_source.on(gesture_name, state, callback)
+            raise TypeError("Model does not expose gesture events.")
+        name_str = gesture_name.name if hasattr(gesture_name, "name") else str(gesture_name)
+        event_source.on(name_str, state, callback)
         return self
 
     def on_any(
@@ -123,12 +184,13 @@ class Vision:
         state: GestureState,
         callback: Callable[[Any], None],
         *,
-        model: str = "hand",
+        model: str | None = None,
     ) -> Vision:
-        """Subscribe to a lifecycle transition for every gesture."""
-        event_source = getattr(self.model(model), "events", None)
+        """Subscribe to a lifecycle transition for every gesture/expression."""
+        target_model = self.model(model)
+        event_source = getattr(target_model, "events", None)
         if event_source is None:
-            raise TypeError(f"Model '{model}' does not expose gesture events.")
+            raise TypeError("Model does not expose gesture events.")
         event_source.on_any(state, callback)
         return self
 

@@ -32,6 +32,9 @@ class FaceExpression(Enum):
     SMILE = auto()
     SAD = auto()
     SURPRISE = auto()
+    BLINK = auto()
+    WINK_LEFT = auto()
+    WINK_RIGHT = auto()
 
 class PoseAction(Enum):
     UNKNOWN = auto()

@@ -24,6 +24,7 @@ class GestureEvent:
     gesture_name: str
     state: GestureState
     timestamp: float = field(default_factory=time.time)
+    data: Any = field(default=None)
 
 
 class EventManager:
@@ -70,3 +71,6 @@ class EventManager:
             except Exception as e:
                 from gestures.core.logger import get_logger
                 get_logger(__name__).error(f"Error in global event handler for {key_any}: {e}")
+
+    # Ergonomic alias
+    fire = emit

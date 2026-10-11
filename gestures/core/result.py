@@ -33,5 +33,6 @@ class VisionResult:
     handedness: list[str] | None = field(default=None)
     confidence: list[float] | None = field(default=None)
     features: list | None = field(default=None)
+    blendshapes: list[dict[str, float]] | None = field(default=None)
     track_ids: list[int] | None = field(default=None)
     image: Any | None = field(default=None, repr=False)

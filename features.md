@@ -15,6 +15,7 @@ Here is a quick reference guide to the core classes and their 1-line functionali
 
 ## 🧠 AI Models
 *   **`HandModel`**: Core ML wrapper that extracts 3D hand data, calculates bounding boxes, and manages gesture state triggers.
+*   **`FaceModel`**: Core ML wrapper for 3D facial landmark mesh (468/478 points), ARKit blendshapes, head pose estimation, and expression classification (`SMILE`, `SURPRISE`, `SAD`, `BLINK`, `WINK`, `NEUTRAL`).
 *   **`BaseVisionModel`**: Abstract base class allowing you to plug in Face, Pose, or entirely custom ML models.
 
 ## 👋 Gesture System & Classification
@@ -28,6 +29,7 @@ Here is a quick reference guide to the core classes and their 1-line functionali
 
 ## 📐 Data Types, Math & Features
 *   **`HandLandmarks`**: A smart list that provides 21 beautifully named properties (e.g., `.index_tip`, `.thumb_mcp`) for a single hand.
+*   **`FaceLandmarks`**: A smart list of 468/478 3D facial mesh points with named properties (`.nose_tip`, `.chin`, `.mouth_left`, `.left_eye_top`) and metric ratios (`.mouth_aspect_ratio()`, `.eye_aspect_ratio()`).
 *   **`Landmark`**: A 3D spatial coordinate with a built-in `.distance_to()` method for effortless Pythagorean math.
 *   **`BBox`**: A clean data structure representing normalized 2D bounding boxes.
 *   **`Features`**: A comprehensive dataclass snapshot of spatial (distances, angles) and temporal (velocities) features.

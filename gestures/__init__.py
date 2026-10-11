@@ -21,11 +21,23 @@ from gestures.core.events import GestureState, GestureEvent, EventManager
 from gestures.core.enums import HandGesture, FaceExpression, PoseAction
 from gestures.core.exceptions import GesturesError, ModelLoadError, DetectionError
 from gestures.core.logger import get_logger, enable_file_logging
-from gestures.models import ModelAsset, ModelLoader, get_model_loader, get_model_path
+from gestures.models import FACE_LANDMARKER, HAND_LANDMARKER, ModelAsset, ModelLoader, get_model_loader, get_model_path
 
 from gestures.hand.hand_model import HandModel
 from gestures.hand.hand_landmarks import HandLandmarks
 from gestures.face.face_model import FaceModel
+from gestures.face.face_landmarks import FaceLandmarks
+from gestures.face.face_gestures import (
+    classify_face_expression,
+    is_blink,
+    is_neutral,
+    is_sad,
+    is_smile,
+    is_surprise,
+    is_wink_left,
+    is_wink_right,
+)
+from gestures.face.face_utils import estimate_head_pose
 from gestures.pose.pose_model import PoseModel
 from gestures.pipeline.pipeline import VisionPipeline
 from gestures.vision import Vision
@@ -107,7 +119,16 @@ __all__ = [
     "HandModel",
     "HandLandmarks",
     "FaceModel",
+    "FaceLandmarks",
     "PoseModel",
+    "HAND_LANDMARKER",
+    "FACE_LANDMARKER",
+    "classify_face_expression",
+    "is_smile",
+    "is_surprise",
+    "is_sad",
+    "is_blink",
+    "estimate_head_pose",
     # Pipeline & Input
     "VisionPipeline",
     "Vision",
