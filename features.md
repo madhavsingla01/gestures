@@ -50,3 +50,11 @@ Here is a quick reference guide to the core classes and their 1-line functionali
 *   **`BasePreprocessor` / `BasePostprocessor`**: Composable hooks around model inference that keep backend-specific data at the edge of the library.
 *   **`BaseInput`** (and `Video`, `Image`): Modular interfaces allowing the pipeline to process video files and static images, not just live cameras.
 *   **`logger`**: A centralized, customizable logger (`enable_file_logging()`) that aggressively silences noisy C++ backend warnings.
+
+## 💡 Lighting & Noise Reduction (Preprocessing)
+*   **`ImageEnhancer`** (or **`LightingAndNoiseReducer`**): Unified preprocessor combining noise reduction followed by lighting correction for challenging webcam environments.
+*   **`CLAHEEnhancer`** / **`apply_clahe`**: Contrast Limited Adaptive Histogram Equalization applied to the LAB luminance channel, boosting hand details in dark or backlit settings without color shift.
+*   **`GammaCorrector`** / **`auto_gamma`** / **`adjust_gamma`**: Fast LUT gamma correction; auto-adapts gamma to bring average scene luminance toward target exposure.
+*   **`NoiseReducer`** / **`reduce_noise_bilateral`**: Edge-preserving bilateral filtering that cleans up high-ISO sensor grain while preserving finger boundaries. Also supports Gaussian and median filtering.
+*   **`auto_contrast`**: Dynamic range linear contrast stretching with percentile clipping.
+*   **`VisionConfig(lighting_correction=True, noise_reduction=True)`**: Zero-code integration that automatically injects image enhancement into vision models.

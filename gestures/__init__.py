@@ -64,6 +64,21 @@ from gestures.core.processors import (
     CallablePostprocessor,
     CallablePreprocessor,
 )
+from gestures.preprocessing import (
+    CLAHEEnhancer,
+    GammaCorrector,
+    ImageEnhancer,
+    LightingAndNoiseReducer,
+    LightingEnhancer,
+    NoiseReducer,
+    adjust_gamma,
+    apply_clahe,
+    auto_contrast,
+    auto_gamma,
+    reduce_noise_bilateral,
+    reduce_noise_gaussian,
+    reduce_noise_median,
+)
 
 __version__ = "0.1.0"
 
@@ -136,6 +151,20 @@ __all__ = [
     "BasePostprocessor",
     "CallablePreprocessor",
     "CallablePostprocessor",
+    # Lighting and Noise Reduction Preprocessing
+    "apply_clahe",
+    "adjust_gamma",
+    "auto_gamma",
+    "auto_contrast",
+    "CLAHEEnhancer",
+    "GammaCorrector",
+    "LightingEnhancer",
+    "reduce_noise_bilateral",
+    "reduce_noise_gaussian",
+    "reduce_noise_median",
+    "NoiseReducer",
+    "ImageEnhancer",
+    "LightingAndNoiseReducer",
     # Utilities
     "get_model_path",
     "get_logger",

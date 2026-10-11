@@ -20,11 +20,14 @@ flowchart TD
         Wrap -->|yields| F[Frame]
     end
 
-    %% Pipeline
-    subgraph Core Pipeline
+    %% Pipeline & Preprocessing
+    subgraph Core Pipeline & Preprocessing
         F --> P[VisionPipeline]
         P -.->|stores in| FB[FrameBuffer]
-        P -->|passes .image| M[HandModel]
+        P --> Prep[Preprocessing Layer]
+        Prep -->|NoiseReducer: bilateral/gaussian| Denoise[Denoised Image]
+        Denoise -->|LightingEnhancer: CLAHE/auto-gamma| Enhanced[Enhanced Image]
+        Enhanced -->|passes prepared image| M[HandModel]
     end
 
     %% Model Execution
@@ -139,6 +142,22 @@ Completely decoupled from MediaPipe, using pure OpenCV for rendering.
     *   **`TextComponent`**: Static text.
     *   **`DynamicTextComponent`**: Text driven by a live lambda function (e.g., showing live FPS or velocities).
 
+### 💡 F. Preprocessing, Lighting & Noise Reduction (`gestures.preprocessing`, `gestures.core.processors`)
+Low-light, backlighting, and sensor noise are common points of failure for real-world webcam feeds. The preprocessing subsystem conditions frames before inference:
+
+*   **`ImageEnhancer` / `LightingAndNoiseReducer`**: Master composite preprocessor. Denoises first to avoid noise amplification, then corrects exposure and contrast.
+*   **`NoiseReducer`**:
+    *   `reduce_noise_bilateral`: Edge-preserving filter; smooths sensor grain without blurring finger edges.
+    *   `reduce_noise_gaussian`: Fast high-frequency blur.
+    *   `reduce_noise_median`: Removes salt-and-pepper camera noise.
+*   **`LightingEnhancer`**:
+    *   `apply_clahe`: Operates on the LAB luminance (L) channel, brightening hands and shadows without shifting colors.
+    *   `auto_gamma`: Dynamically shifts scene luminance toward mid-gray (128).
+    *   `auto_contrast`: Percentile-clipped linear contrast stretching.
+*   **Zero-Ceremony Activation**:
+    *   Set `VisionConfig(lighting_correction=True, noise_reduction=True)` or `Vision.hand(enhance_image=True)` to automatically activate `ImageEnhancer` within models and pipelines.
+    *   Use `frame.enhanced()` directly on any `Frame` object.
+
 ---
 
 ## 3. The Grand Connection Loop
@@ -147,14 +166,15 @@ When you run `test.py` or `main.py`, here is exactly what happens 30 times a sec
 
 1.  `Camera.run()` grabs a frame from the webcam, creates a `Frame` object with `time.time()`, and passes it to your `custom_processor(frame)`.
 2.  You pass the `Frame` to `pipeline.process_frame(frame)`.
-3.  `VisionPipeline` pushes the `Frame` into `FrameBuffer`, then passes the raw image array to `HandModel.process()`.
-4.  `HandModel` calls MediaPipe, getting raw 3D coordinates.
-5.  `HandModel` converts coordinates into `HandLandmarks` and `BBox` objects.
-6.  If `VisionConfig(tracking=True)` is set, `HandModel` passes wrist centroids to `Tracker.update()`, which returns persistent `track_ids`.
-7.  `HandModel` passes the landmarks to `FeatureExtractor.extract()`.
-8.  `FeatureExtractor` computes angles and distances. It compares the current wrist position to the previous frame (stored in its history) to calculate `wrist_speed`, returning a `Features` object.
-9.  `HandModel` passes the `Features` to the `RuleBasedClassifier`. The classifier runs its lambdas, outputting `"PINCH"` or `"FAST_MOVE"`.
-10. `HandModel` checks if `"PINCH"` is in the `GesturePack`. If it is, and it wasn't pinching last frame, it fires `on_detect()`.
-11. `HandModel` bundles everything into a `VisionResult` (including `track_ids`) and returns it.
-12. `VisionPipeline` calls `HandModel.draw()`, which passes the `VisionResult` and `DrawingStyle` to `draw_hand_results()`.
-13. Your code gets the drawn frame back, passes it to `OverlayManager.draw()`, and the final image appears on screen!
+3.  `VisionPipeline` pushes the `Frame` into `FrameBuffer`.
+4.  If preprocessing is configured (via `VisionConfig(lighting_correction=True, noise_reduction=True)` or pipeline options), `ImageEnhancer` denoises and normalizes exposure across the frame before inference.
+5.  `HandModel` calls MediaPipe with the conditioned image, getting raw 3D coordinates reliably even in low light.
+6.  `HandModel` converts coordinates into `HandLandmarks` and `BBox` objects.
+7.  If `VisionConfig(tracking=True)` is set, `HandModel` passes wrist centroids to `Tracker.update()`, which returns persistent `track_ids`.
+8.  `HandModel` passes the landmarks to `FeatureExtractor.extract()`.
+9.  `FeatureExtractor` computes angles and distances. It compares the current wrist position to the previous frame (stored in its history) to calculate `wrist_speed`, returning a `Features` object.
+10. `HandModel` passes the `Features` to the `RuleBasedClassifier`. The classifier runs its lambdas, outputting `"PINCH"` or `"FAST_MOVE"`.
+11. `HandModel` checks if `"PINCH"` is in the `GesturePack`. If it is, and it wasn't pinching last frame, it fires `on_detect()`.
+12. `HandModel` bundles everything into a `VisionResult` (including `track_ids`) and returns it.
+13. `VisionPipeline` calls `HandModel.draw()`, which passes the `VisionResult` and `DrawingStyle` to `draw_hand_results()`.
+14. Your code gets the drawn frame back, passes it to `OverlayManager.draw()`, and the final image appears on screen!

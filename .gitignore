@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.task
+.pytest_cache/
+.coverage
+htmlcov/
+*.log

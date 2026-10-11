@@ -33,7 +33,22 @@ class BaseVisionModel(ABC):
     ) -> None:
         self.model_path: Path | None = Path(model_path) if model_path else None
         self.config = config
-        self.preprocessors = tuple(preprocessors or ())
+
+        configured_preprocessors = list(preprocessors or ())
+        enhance_lighting = getattr(config, "lighting_correction", False) or getattr(config, "enhance_image", False)
+        enhance_noise = getattr(config, "noise_reduction", False) or getattr(config, "enhance_image", False)
+        if enhance_lighting or enhance_noise:
+            from gestures.preprocessing.enhancer import ImageEnhancer
+            enhancer = ImageEnhancer(
+                denoise=enhance_noise,
+                lighting=enhance_lighting,
+                denoise_method=getattr(config, "denoise_method", "bilateral"),
+                clip_limit=getattr(config, "clahe_clip_limit", 2.0),
+                auto_gamma=getattr(config, "auto_gamma", False),
+            )
+            configured_preprocessors.insert(0, enhancer)
+
+        self.preprocessors = tuple(configured_preprocessors)
         self.postprocessors = tuple(postprocessors or ())
         self.kwargs = kwargs
         self.model = None
@@ -85,7 +100,12 @@ class BaseVisionModel(ABC):
 
         # Each visual feature (landmark, bbox, annotations) controls itself independently inside draw().
         if hasattr(self, 'draw'):
-            result.image = self.draw(image, result)
+            draw_target = (
+                prepared
+                if getattr(self.config, 'draw_on_enhanced', False) and isinstance(prepared, np.ndarray)
+                else image
+            )
+            result.image = self.draw(draw_target, result)
 
         return result
 

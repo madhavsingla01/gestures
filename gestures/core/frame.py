@@ -52,3 +52,24 @@ class Frame:
             source=source,
             fps=fps,
         )
+
+    def enhanced(
+        self,
+        lighting: bool = True,
+        denoise: bool = True,
+        **kwargs: Any,
+    ) -> Frame:
+        """Return a new Frame with lighting correction and noise reduction applied."""
+        from gestures.preprocessing.enhancer import ImageEnhancer
+
+        enhancer = ImageEnhancer(lighting=lighting, denoise=denoise, **kwargs)
+        enhanced_image = enhancer.process(self.image)
+        return Frame(
+            image=enhanced_image,
+            frame_id=self.frame_id,
+            timestamp=self.timestamp,
+            width=self.width,
+            height=self.height,
+            fps=self.fps,
+            source=self.source,
+        )

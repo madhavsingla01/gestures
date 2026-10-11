@@ -47,6 +47,9 @@ class Vision:
         temporal_classifier: Any = None,
         config: VisionConfig | None = None,
         tracking: bool | None = None,
+        lighting_correction: bool | None = None,
+        noise_reduction: bool | None = None,
+        enhance_image: bool | None = None,
         landmarks: bool = True,
         annotations: bool = True,
         **model_kwargs: Any,
@@ -61,9 +64,25 @@ class Vision:
                 gesture=selected_pack is not None or classifier is not None or temporal_classifier is not None,
                 annotations=annotations,
                 tracking=True if tracking is None else tracking,
+                lighting_correction=bool(lighting_correction or enhance_image),
+                noise_reduction=bool(noise_reduction or enhance_image),
+                enhance_image=bool(enhance_image),
             )
-        elif tracking is not None:
-            config = replace(config, tracking=tracking)
+        else:
+            updates: dict[str, Any] = {}
+            if tracking is not None:
+                updates["tracking"] = tracking
+            if lighting_correction is not None:
+                updates["lighting_correction"] = lighting_correction
+            if noise_reduction is not None:
+                updates["noise_reduction"] = noise_reduction
+            if enhance_image is not None:
+                updates["enhance_image"] = enhance_image
+                if enhance_image:
+                    updates["lighting_correction"] = True
+                    updates["noise_reduction"] = True
+            if updates:
+                config = replace(config, **updates)
 
         hand_model = model_registry.create(
             "hand",
