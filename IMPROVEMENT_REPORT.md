@@ -77,25 +77,37 @@ The checked-in package currently provides:
   passed, and camera diagnostics correctly reported no cameras when scanning
   was mocked.
 - The hosted Windows/Linux CI matrix has not yet run. No physical camera or
-  end-to-end performance benchmark was validated.
+  camera-to-display performance benchmark was validated.
 
-### Local benchmark observation
+### Local benchmark observations
 
-One local `gestures benchmark --frames 60` run was recorded on 2026-10-29:
+Three consecutive `gestures benchmark --frames 60` runs were recorded on
+2026-10-29:
 
-| Model | Throughput | Latency |
-|---|---:|---:|
-| HandModel | 63.7 FPS | 15.7 ms/frame |
-| FaceModel | 307.3 FPS | 3.3 ms/frame |
-| PoseModel | 59.2 FPS | 16.9 ms/frame |
+| Run | Model | Throughput | Latency |
+|---:|---|---:|---:|
+| 1 | HandModel | 39.5 FPS | 25.3 ms/frame |
+| 1 | FaceModel | 258.5 FPS | 3.9 ms/frame |
+| 1 | PoseModel | 50.8 FPS | 19.7 ms/frame |
+| 2 | HandModel | 52.1 FPS | 19.2 ms/frame |
+| 2 | FaceModel | 251.6 FPS | 4.0 ms/frame |
+| 2 | PoseModel | 45.9 FPS | 21.8 ms/frame |
+| 3 | HandModel | 57.8 FPS | 17.3 ms/frame |
+| 3 | FaceModel | 238.5 FPS | 4.2 ms/frame |
+| 3 | PoseModel | 50.7 FPS | 19.7 ms/frame |
+
+Across those runs, observed FPS ranges were 39.5–57.8 for HandModel,
+238.5–258.5 for FaceModel, and 45.9–50.8 for PoseModel. The spread is
+significant enough that these should be treated as preliminary observations,
+not promised performance or a validated stable baseline.
 
 Run context: Windows 11 x64, Python 3.12.10, Intel Core i5-1135G7 CPU,
 OpenCV 5.0.0, MediaPipe 1.1.1, and NumPy 2.5.4. The CLI used a uniform
 640x480 synthetic image, five warm-up frames per model, landmarks and gesture
-processing enabled, and preprocessing disabled. This is one local synthetic
-run, not a stable benchmark, hardware-independent target, or
-camera-to-display measurement. Repeat runs and representative recorded input
-are still needed before drawing performance conclusions.
+processing enabled, and preprocessing disabled. These measurements do not
+represent real-camera input, camera-to-display latency, or other hardware.
+A prior pilot run produced different results and is not included in the
+three-run table.
 
 ## Remaining work, in execution order
 
@@ -112,8 +124,8 @@ Run the configured workflow on Windows and Linux with Python 3.10 and 3.12.
 This checkout has no Git remote configured and only Python 3.12.10 is
 confirmed locally; the Python launcher is unavailable. Therefore the hosted
 workflow cannot be triggered from this environment. Configure/use the
-project's GitHub remote and record the actual matrix results here. The local
-suite and wheel smoke test do not establish cross-platform support.
+project's GitHub remote and record the actual matrix results here. No
+cross-platform support is claimed from the local suite or wheel smoke test.
 
 **Done when:** all four matrix jobs pass the test suite, smoke checks, wheel
 build, and installed-wheel verification.
@@ -150,11 +162,12 @@ procedure are recorded with observed results.
 - **Status:** Initial local observation recorded; repeatable baseline pending
 - **Priority:** Medium
 
-The CLI benchmark measures model inference on synthetic frames. One local
-reference run is recorded above. Repeat it and define representative test
-images or video, hardware, runtime versions, warm-up, model configuration,
-and preprocessing settings before comparing results. Report
-camera-to-display latency separately from synthetic inference FPS.
+The CLI benchmark measures model inference on synthetic frames. Three runs
+are recorded above and show notable variability. Repeat the measurement on
+controlled hardware and define representative test images or video, runtime
+versions, warm-up, model configuration, and preprocessing settings before
+comparing results. Report camera-to-display latency separately from
+synthetic inference FPS.
 
 **Done when:** benchmark results can be reproduced and compared without
 mixing different workloads or hardware.
@@ -174,8 +187,9 @@ tests.
 ## Current handoff
 
 The next action is to configure/use a GitHub remote and run the hosted CI
-matrix. The user deferred providing authoritative library-license and
-model-provenance information, so release publication remains blocked. The
-single synthetic benchmark is only a local reference; physical-camera
-behavior and end-to-end performance remain unverified. The top-level `apps/`
+matrix; this environment cannot do so without the remote. The user deferred
+providing authoritative library-license and model-provenance information, so
+release publication remains blocked. Repeated synthetic benchmarks provide
+only preliminary local observations; physical-camera behavior and
+end-to-end performance remain unverified. The top-level `apps/`
 implementation remains outside this report's review scope.
