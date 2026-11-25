@@ -34,7 +34,11 @@ class TemporalBuffer:
 
     def last(self, count: int | None = None) -> tuple[FeatureFrame, ...]:
         """Return snapshots from oldest to newest."""
+        if count is not None and count < 0:
+            raise ValueError("count must be non-negative.")
         frames = tuple(self._frames)
+        if count == 0:
+            return ()
         return frames if count is None or count >= len(frames) else frames[-count:]
 
     def clear(self) -> None:

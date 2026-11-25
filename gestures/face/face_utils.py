@@ -68,7 +68,7 @@ def estimate_head_pose(landmarks: Sequence[Landmark]) -> dict[str, float]:
     Returns:
         dict containing 'yaw', 'pitch', and 'roll' angles in degrees.
     """
-    if len(landmarks) < 468:
+    if not landmarks or len(landmarks) < 468:
         return {"yaw": 0.0, "pitch": 0.0, "roll": 0.0}
 
     nose_tip = landmarks[1]

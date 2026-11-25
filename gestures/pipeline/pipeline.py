@@ -87,30 +87,55 @@ class VisionPipeline:
         self.buffer.push(frame)
         
         input_image = self._prepare_image(frame.image)
+        mp_img = None
+        # Precompute MediaPipe Image once when running multiple models to avoid redundant BGR->RGB conversions
+        if len(self.models) > 1 and isinstance(input_image, np.ndarray):
+            try:
+                import cv2
+                import mediapipe as mp
+                rgb = cv2.cvtColor(input_image, cv2.COLOR_BGR2RGB)
+                mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            except Exception:
+                mp_img = None
+
         results: dict[str, VisionResult] = {}
         for name, model in self.models.items():
-            results[name] = model.process(input_image)
+            if mp_img is not None:
+                try:
+                    results[name] = model.process(input_image, mp_image=mp_img)
+                except TypeError:
+                    results[name] = model.process(input_image)
+            else:
+                results[name] = model.process(input_image)
         return results
 
     def process_frame(self, image_or_frame: Union[np.ndarray, Frame]) -> np.ndarray:
         """
-        Passes the frame sequentially through all models in the pipeline.
-        Each model analyzes the frame and draws its annotations on top.
-        Designed to be passed directly to Camera.run()
+        Passes the frame through all models in the pipeline.
+        Inference is performed cleanly across all models on the pristine input,
+        and annotations are drawn sequentially without contaminating detector inputs.
+        Designed to be passed directly to Camera.run().
         """
         frame = self._to_frame(image_or_frame)
-        self._frame_count += 1
-        self.buffer.push(frame)
-        
-        output = self._prepare_image(frame.image)
-        for name, model in self.models.items():
-            output = model.process_frame(output)
-        return output
+        results = self.process(frame)
+        output = self._prepare_image(frame.image).copy()
+        return self.draw(output, results, copy=False)
 
-    def draw(self, frame: np.ndarray, results: dict[str, VisionResult]) -> np.ndarray:
-        """Draws the results from all models onto the frame."""
+    def draw(self, frame: np.ndarray, results: dict[str, VisionResult], copy: bool = False) -> np.ndarray:
+        """Draws the results from all models onto the frame.
+        
+        Args:
+            frame: Target canvas for drawings.
+            results: Dictionary of VisionResult by model name.
+            copy: If True, operates on a copy; if False, draws in-place for performance.
+        """
+        canvas = frame.copy() if copy else frame
         for name, model in self.models.items():
             if name in results:
-                frame = model.draw(frame, results[name])
-        return frame
+                try:
+                    canvas = model.draw(canvas, results[name], copy=False)
+                except TypeError:
+                    canvas = model.draw(canvas, results[name])
+        return canvas
+
 

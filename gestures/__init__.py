@@ -12,7 +12,8 @@ os.environ['OPENCV_VIDEOIO_DEBUG'] = '0'
 
 from gestures.core.config import VisionConfig
 from gestures.core.result import VisionResult
-from gestures.core.base_model import BaseVisionModel
+from gestures.core.base_model import BaseVisionModel, Model
+from gestures.core.capabilities import ModelCapabilities
 from gestures.core.types import Landmark, BBox
 from gestures.core.frame import Frame
 from gestures.core.frame_buffer import FrameBuffer
@@ -21,7 +22,15 @@ from gestures.core.events import GestureState, GestureEvent, EventManager
 from gestures.core.enums import HandGesture, FaceExpression, PoseAction
 from gestures.core.exceptions import GesturesError, ModelLoadError, DetectionError
 from gestures.core.logger import get_logger, enable_file_logging
-from gestures.models import FACE_LANDMARKER, HAND_LANDMARKER, ModelAsset, ModelLoader, get_model_loader, get_model_path
+from gestures.models import (
+    FACE_LANDMARKER,
+    HAND_LANDMARKER,
+    POSE_LANDMARKER,
+    ModelAsset,
+    ModelLoader,
+    get_model_loader,
+    get_model_path,
+)
 
 from gestures.hand.hand_model import HandModel
 from gestures.hand.hand_landmarks import HandLandmarks
@@ -38,17 +47,18 @@ from gestures.face.face_gestures import (
     is_wink_right,
 )
 from gestures.face.face_utils import estimate_head_pose
-from gestures.pose.pose_model import PoseModel
+from gestures.pose import PoseModel, PoseLandmarks, classify_pose_action
 from gestures.pipeline.pipeline import VisionPipeline
 from gestures.vision import Vision
 from gestures.registry import ModelRegistry, model_registry
+from gestures.input.base import BaseInput
 from gestures.input.camera import Camera
 from gestures.input.video import Video
 from gestures.input.image import Image
 
 from gestures.packs.base import GesturePack, GestureDefinition
 
-from gestures.drawing.overlay_drawer import OverlayManager, TextComponent, DynamicTextComponent
+from gestures.drawing.overlay_drawer import OverlayManager, TextComponent, DynamicTextComponent, UIComponent
 from gestures.drawing.style import DrawingStyle
 
 from gestures.gesture.feature_extractor import FeatureExtractor, Features
@@ -99,6 +109,8 @@ __all__ = [
     "VisionConfig",
     "VisionResult",
     "BaseVisionModel",
+    "Model",
+    "ModelCapabilities",
     "Landmark",
     "BBox",
     "Frame",
@@ -121,15 +133,22 @@ __all__ = [
     "FaceModel",
     "FaceLandmarks",
     "PoseModel",
+    "PoseLandmarks",
     "HAND_LANDMARKER",
     "FACE_LANDMARKER",
+    "POSE_LANDMARKER",
     "classify_face_expression",
+    "classify_pose_action",
     "is_smile",
     "is_surprise",
     "is_sad",
     "is_blink",
+    "is_wink_left",
+    "is_wink_right",
+    "is_neutral",
     "estimate_head_pose",
     # Pipeline & Input
+    "BaseInput",
     "VisionPipeline",
     "Vision",
     "Camera",
@@ -139,6 +158,7 @@ __all__ = [
     "GesturePack",
     "GestureDefinition",
     # UI Components
+    "UIComponent",
     "OverlayManager",
     "TextComponent",
     "DynamicTextComponent",

@@ -55,11 +55,18 @@ def _build_connection_colors(style) -> dict[tuple[int, int], tuple[int, int, int
     return color_map
 
 
+from gestures.drawing.style import DrawingStyle
+
+_DEFAULT_STYLE = DrawingStyle()
+_DEFAULT_CONNECTION_COLORS = _build_connection_colors(_DEFAULT_STYLE)
+
+
 def draw_hand_results(
     image: np.ndarray,
     result: VisionResult,
     config: VisionConfig,
-    style = None,
+    style: DrawingStyle | None = None,
+    copy: bool = True,
 ) -> np.ndarray:
     """Draws landmarks, bounding boxes, and gestures onto the image based on config.
 
@@ -68,12 +75,17 @@ def draw_hand_results(
     
     Args:
         style: Optional DrawingStyle object. If None, uses default style.
+        copy: If True, draws onto a copy. If False, draws in-place for performance.
     """
     if style is None:
-        from gestures.drawing.style import DrawingStyle
-        style = DrawingStyle()
+        style = _DEFAULT_STYLE
+        conn_colors = _DEFAULT_CONNECTION_COLORS
+    elif style.colorful_connections:
+        conn_colors = _build_connection_colors(style)
+    else:
+        conn_colors = {conn: style.connection_color for conn in HAND_CONNECTIONS}
     
-    output_image = np.copy(image)
+    output_image = np.copy(image) if copy else image
     h, w, _ = output_image.shape
 
     if not result.detected or not result.landmarks:
@@ -81,11 +93,7 @@ def draw_hand_results(
 
     # Draw landmarks and connections
     if config.landmark:
-        # Build color lookup for connections
-        if style.colorful_connections:
-            conn_colors = _build_connection_colors(style)
-        else:
-            conn_colors = {conn: style.connection_color for conn in HAND_CONNECTIONS}
+
         
         for hand_landmarks in result.landmarks:
             # Convert normalized coords to pixel coords

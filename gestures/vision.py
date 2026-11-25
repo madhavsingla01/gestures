@@ -144,6 +144,56 @@ class Vision:
         )
         return cls({"face": face_model})
 
+    @classmethod
+    def pose(
+        cls,
+        *,
+        config: VisionConfig | None = None,
+        actions: bool = True,
+        tracking: bool | None = None,
+        lighting_correction: bool | None = None,
+        noise_reduction: bool | None = None,
+        enhance_image: bool | None = None,
+        landmarks: bool = True,
+        annotations: bool = True,
+        enabled_actions: Any = None,
+        **model_kwargs: Any,
+    ) -> Vision:
+        """Create a ready-to-run pose pipeline with useful interactive defaults."""
+        if config is None:
+            config = VisionConfig(
+                landmark=landmarks,
+                gesture=actions,
+                annotations=annotations,
+                tracking=True if tracking is None else tracking,
+                lighting_correction=bool(lighting_correction or enhance_image),
+                noise_reduction=bool(noise_reduction or enhance_image),
+                enhance_image=bool(enhance_image),
+            )
+        else:
+            updates: dict[str, Any] = {}
+            if tracking is not None:
+                updates["tracking"] = tracking
+            if lighting_correction is not None:
+                updates["lighting_correction"] = lighting_correction
+            if noise_reduction is not None:
+                updates["noise_reduction"] = noise_reduction
+            if enhance_image is not None:
+                updates["enhance_image"] = enhance_image
+                if enhance_image:
+                    updates["lighting_correction"] = True
+                    updates["noise_reduction"] = True
+            if updates:
+                config = replace(config, **updates)
+
+        pose_model = model_registry.create(
+            "pose",
+            config=config,
+            enabled_actions=enabled_actions,
+            **model_kwargs,
+        )
+        return cls({"pose": pose_model})
+
     @property
     def models(self) -> dict[str, Any]:
         """The pipeline's named model instances."""
@@ -156,6 +206,8 @@ class Vision:
                 name = "hand"
             elif "face" in self.models:
                 name = "face"
+            elif "pose" in self.models:
+                name = "pose"
             elif self.models:
                 name = next(iter(self.models))
             else:

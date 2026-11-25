@@ -24,6 +24,9 @@ class Camera(BaseInput):
             self.cap = cv2.VideoCapture(self.camera_id)
 
         if self.cap is None or not self.cap.isOpened():
+            if self.cap is not None:
+                self.cap.release()
+            self.cap = None
             from gestures.core.exceptions import CameraError
             raise CameraError(self.camera_id)
 
@@ -37,34 +40,42 @@ class Camera(BaseInput):
         # Try standard indices first
         for i in range(5):
             cap = cv2.VideoCapture(i)
-            if cap.isOpened():
-                success, _ = cap.read()
-                if success:
-                    logger.info(f"Auto-detected working camera at ID: {i}")
-                    self.camera_id = i
-                    self.cap = cap
-                    return
-                cap.release()
-        
+            try:
+                if cap.isOpened():
+                    success, _ = cap.read()
+                    if success:
+                        logger.info(f"Auto-detected working camera at ID: {i}")
+                        self.camera_id = i
+                        self.cap = cap
+                        return
+            finally:
+                if self.cap is not cap:
+                    cap.release()
+
         # If standard indices fail, try DirectShow (Windows specific fix)
         logger.warning("Standard camera indices failed. Trying DirectShow...")
         cap = cv2.VideoCapture(cv2.CAP_DSHOW)
-        if cap.isOpened():
-            success, _ = cap.read()
-            if success:
-                logger.info("Auto-detected working camera using DirectShow backend.")
-                self.camera_id = cv2.CAP_DSHOW
-                self.cap = cap
-                return
-            cap.release()
-            
+        try:
+            if cap.isOpened():
+                success, _ = cap.read()
+                if success:
+                    logger.info("Auto-detected working camera using DirectShow backend.")
+                    self.camera_id = cv2.CAP_DSHOW
+                    self.cap = cap
+                    return
+        finally:
+            if self.cap is not cap:
+                cap.release()
+
         self.cap = None
 
     def stop(self):
         """Releases the camera resources."""
-        if self.cap is not None and self.cap.isOpened():
-            self.cap.release()
-            self.cap = None
+        if self.cap is not None:
+            try:
+                self.cap.release()
+            finally:
+                self.cap = None
         cv2.destroyAllWindows()
 
     def run(self, process_fn=None, flip=False, show_fps=False):
@@ -85,8 +96,6 @@ class Camera(BaseInput):
         logger.info(" - Press 'SPACE' to pause/unpause.")
         logger.info(" - Press '=' (plus) / '-' to resize the display.")
 
-        cv2.namedWindow("Vision Framework Feed", cv2.WINDOW_NORMAL)
-
         prev_time = time.time()
         is_paused = False
         is_recording = False
@@ -96,6 +105,7 @@ class Camera(BaseInput):
         frame_count = 0
 
         try:
+            cv2.namedWindow("Vision Framework Feed", cv2.WINDOW_NORMAL)
             while True:
                 if not is_paused:
                     success, raw = self.cap.read()
@@ -121,6 +131,9 @@ class Camera(BaseInput):
                     else:
                         frame = raw
 
+                    # Unpack image array if a Frame object was returned
+                    img_to_display = frame.image if isinstance(frame, Frame) else frame
+
                     # Calculate and display FPS
                     if show_fps:
                         current_time = time.time()
@@ -131,7 +144,7 @@ class Camera(BaseInput):
                         )
                         prev_time = current_time
                         cv2.putText(
-                            frame,
+                            img_to_display,
                             f"FPS: {int(fps)}",
                             (10, 30),
                             cv2.FONT_HERSHEY_SIMPLEX,
@@ -140,7 +153,8 @@ class Camera(BaseInput):
                             2,
                         )
 
-                    last_frame = frame.copy()
+                    last_frame = img_to_display.copy()
+                    frame = img_to_display
                 else:
                     # When paused, use the last captured frame
                     frame = last_frame.copy() if last_frame is not None else None

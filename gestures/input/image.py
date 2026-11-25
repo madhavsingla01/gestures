@@ -24,13 +24,18 @@ class Image(BaseInput):
     def stop(self) -> None:
         cv2.destroyAllWindows()
 
-    def run(self, process_fn: Callable[[np.ndarray], np.ndarray] | None = None, **kwargs: Any) -> None:
+    def run(self, process_fn: Callable[[Any], Any] | None = None, **kwargs: Any) -> None:
+        from gestures.core.frame import Frame
+
         self.start()
         logger.info(f"Displaying image: {self.filepath}")
         
-        display_frame = self.frame.copy()
+        frame_obj = Frame(image=self.frame.copy(), source="image")
         if process_fn:
-            display_frame = process_fn(display_frame)
+            processed = process_fn(frame_obj)
+            display_frame = processed.image if isinstance(processed, Frame) else processed
+        else:
+            display_frame = self.frame.copy()
             
         cv2.namedWindow("Vision Framework Feed", cv2.WINDOW_NORMAL)
         cv2.imshow("Vision Framework Feed", display_frame)

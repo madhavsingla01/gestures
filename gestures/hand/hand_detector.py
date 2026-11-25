@@ -50,10 +50,13 @@ class MediaPipeHandDetector:
                 f"Failed to load HandLandmarker from '{model_path}': {e}"
             ) from e
 
-    def detect(self, image):
-        """Run hand detection on a BGR image and return the raw MediaPipe result."""
-        # Convert BGR to RGB for MediaPipe
-        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+    def detect(self, image, mp_image=None):
+        """Run hand detection on a BGR image or pre-converted MediaPipe Image."""
+        if mp_image is not None:
+            return self.detector.detect(mp_image)
+        if isinstance(image, mp.Image):
+            return self.detector.detect(image)
 
-        return self.detector.detect(mp_image)
+        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        return self.detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
+

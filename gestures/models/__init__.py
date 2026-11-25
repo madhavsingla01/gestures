@@ -17,6 +17,7 @@ _LOADER = ModelLoader(
     assets=(
         ModelAsset("hand", "hand_landmarker.task"),
         ModelAsset("face", "face_landmarker.task"),
+        ModelAsset("pose", "pose_landmarker.task"),
     ),
 )
 
@@ -44,10 +45,12 @@ def get_model_loader() -> ModelLoader:
 # ── Pre-defined bundled model paths ──────────────────────────────
 HAND_LANDMARKER: Path = _LOADER.resolve("hand")
 FACE_LANDMARKER: Path = _LOADER.resolve("face")
+POSE_LANDMARKER: Path = _LOADER.resolve("pose")
 
 __all__ = [
     "HAND_LANDMARKER",
     "FACE_LANDMARKER",
+    "POSE_LANDMARKER",
     "ModelAsset",
     "ModelLoader",
     "get_model_loader",

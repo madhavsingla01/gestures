@@ -115,6 +115,15 @@ class FaceLandmarks(list[Landmark]):
         return self._get_landmark(473 if len(self) > 473 else 362)
 
     @property
+    def left_eye(self) -> Landmark:
+        """Center of subject's left eye (viewer's right)."""
+        if len(self) > 473:
+            return self._get_landmark(473)
+        inner = self.left_eye_inner
+        outer = self.left_eye_outer
+        return Landmark((inner.x + outer.x) / 2.0, (inner.y + outer.y) / 2.0, (inner.z + outer.z) / 2.0)
+
+    @property
     def right_eye_outer(self) -> Landmark:
         """Subject's right eye outer corner."""
         return self._get_landmark(33)
@@ -138,6 +147,16 @@ class FaceLandmarks(list[Landmark]):
     def right_iris(self) -> Landmark:
         """Subject's right iris center (available when 478 points extracted)."""
         return self._get_landmark(468 if len(self) > 468 else 133)
+
+    @property
+    def right_eye(self) -> Landmark:
+        """Center of subject's right eye (viewer's left)."""
+        if len(self) > 468:
+            return self._get_landmark(468)
+        inner = self.right_eye_inner
+        outer = self.right_eye_outer
+        return Landmark((inner.x + outer.x) / 2.0, (inner.y + outer.y) / 2.0, (inner.z + outer.z) / 2.0)
+
 
     # ── Eyebrows ─────────────────────────────────────────────────────────
     @property

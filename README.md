@@ -1,135 +1,242 @@
-# Gestures 🖐️
+# Gestures
 
-**Gestures** is an extensible, backend-agnostic computer vision library for gesture recognition. It currently ships a complete hand-recognition model and the infrastructure for additional vision models.
+A modular Python computer-vision library for **hand gesture recognition**, **facial expression detection**, and **body-pose action tracking**, built on MediaPipe and OpenCV with clean Python data types and composable gesture packs.
 
-Built on top of MediaPipe but fully decoupled from its data structures, `gestures` provides a clean, Pythonic, and highly modular interface for building interactive vision applications.
+## Repository Structure
 
-## Key Features
+```text
+gesture/
+├── gestures/                      # Core library package
+│   ├── __init__.py                # Public API exports
+│   ├── cli.py                     # CLI entry point (`gestures`)
+│   ├── camera_diagnostics.py      # Camera discovery & diagnostics helpers
+│   ├── registry.py                # Default vision task model registry
+│   ├── vision.py                  # High-level `Vision` facade
+│   ├── core/                      # Base models, config, enums, events, frames, tracking
+│   │   ├── base_model.py
+│   │   ├── capabilities.py
+│   │   ├── config.py
+│   │   ├── enums.py
+│   │   ├── events.py
+│   │   ├── exceptions.py
+│   │   ├── frame.py
+│   │   ├── frame_buffer.py
+│   │   ├── logger.py
+│   │   ├── model_registry.py
+│   │   ├── processors.py
+│   │   ├── result.py
+│   │   ├── tracker.py
+│   │   └── types.py
+│   ├── drawing/                   # OpenCV landmark, skeleton, and UI overlay drawers
+│   │   ├── face_drawer.py
+│   │   ├── hand_drawer.py
+│   │   ├── overlay_drawer.py
+│   │   ├── pose_drawer.py
+│   │   └── style.py
+│   ├── face/                      # Face mesh detection, landmarks, head pose & expressions
+│   │   ├── face_detector.py
+│   │   ├── face_gestures.py
+│   │   ├── face_landmarks.py
+│   │   ├── face_model.py
+│   │   └── face_utils.py
+│   ├── gesture/                   # Hand feature extraction & gesture classifiers
+│   │   ├── classifier.py
+│   │   └── feature_extractor.py
+│   ├── hand/                      # Hand detection, landmarks, gesture model & utilities
+│   │   ├── hand_detector.py
+│   │   ├── hand_gesture.py
+│   │   ├── hand_landmarks.py
+│   │   ├── hand_model.py
+│   │   └── hand_utils.py
+│   ├── input/                     # Input source adapters (Camera, Video, Image)
+│   │   ├── base.py
+│   │   ├── camera.py
+│   │   ├── image.py
+│   │   └── video.py
+│   ├── models/                    # Model asset resolver & loader (`.task` binaries ignored in git)
+│   │   ├── __init__.py
+│   │   └── loader.py
+│   ├── packs/                     # Composable gesture definition packs
+│   │   ├── base.py
+│   │   ├── face/
+│   │   │   └── expressions.py     # Built-in facial expression pack
+│   │   ├── hand/
+│   │   │   ├── _helpers.py
+│   │   │   ├── numbers.py         # Number sign pack
+│   │   │   ├── static.py          # Static hand gestures
+│   │   │   ├── two_hand.py        # Two-hand interaction gestures
+│   │   │   ├── alphabets/
+│   │   │   │   └── asl.py         # ASL fingerspelling alphabet pack
+│   │   │   └── mudras/
+│   │   │       └── basic.py       # Basic mudra pack
+│   │   └── pose/
+│   │       └── actions.py         # Built-in body pose action pack
+│   ├── pipeline/                  # Multi-model frame processing pipeline
+│   │   └── pipeline.py
+│   ├── pose/                      # Pose detection, landmarks, posture & action classification
+│   │   ├── pose_detector.py
+│   │   ├── pose_gestures.py
+│   │   ├── pose_landmarks.py
+│   │   ├── pose_model.py
+│   │   └── pose_utils.py
+│   ├── preprocessing/             # Opt-in lighting (CLAHE/gamma) & noise reduction
+│   │   ├── enhancer.py
+│   │   ├── lighting.py
+│   │   └── noise.py
+│   └── temporal/                  # Temporal sequence buffers, rules & gesture engine
+│       ├── buffer.py
+│       ├── classifier.py
+│       ├── engine.py
+│       └── rules.py
+├── tests/                         # Library unit & contract tests
+│   ├── test_architecture.py
+│   ├── test_cli_packaging.py
+│   ├── test_documented_examples.py
+│   ├── test_face_model.py
+│   ├── test_hand_model_state.py
+│   ├── test_input_lifecycle.py
+│   ├── test_inputs.py
+│   ├── test_packs.py
+│   ├── test_pose_model.py
+│   ├── test_preprocessing.py
+│   ├── test_temporal.py
+│   ├── test_tracking_edges.py
+│   └── test_vision_runtime_contract.py
+├── .gitignore
+├── features.md                    # Public API & feature reference
+├── graph.md                       # Package architecture & data flow diagram
+├── pyproject.toml                 # Package metadata, dependencies & CLI entry point
+└── requirements.txt               # Core runtime dependencies
+```
 
-*   **Zero Setup:** Models are bundled directly inside the package. Just import and run.
-*   **Modular Gesture Packs:** A powerful gesture pack system allows you to mix and match gesture libraries. Easily combine ASL alphabets, everyday static gestures, and classical Indian mudras using Python's `+` operator.
-*   **Backend-Agnostic Results:** Under the hood, MediaPipe landmarks and bounding boxes are instantly normalized into standard Python `dataclass` objects. Your application code never touches framework internals.
-*   **Custom Visualization:** All drawing is handled natively via `cv2`, giving beautiful, customizable, and dependency-free visual outputs.
-*   **Multi-Model Pipeline:** Chain built-in and custom models over a single frame. Hand is bundled; Face and Pose work with a user-supplied MediaPipe `.task` asset.
+## Features
+
+- **Unified `Vision` Facade & `VisionPipeline`**: High-level `Vision.hand()`, `Vision.face()`, and `Vision.pose()` entry points, plus `VisionPipeline` for composing multiple models together.
+- **Hand, Face & Pose Models**: Wrapped MediaPipe detectors with normalized `VisionResult`, `Landmark`, `BBox`, `HandLandmarks`, `FaceLandmarks`, and `PoseLandmarks` types.
+- **Composable Gesture Packs**: Built-in `static`, `numbers`, `asl`, `mudras`, `two_hand`, `face`, and `pose` packs that combine cleanly with `+`.
+- **Lifecycle Events & Tracking**: Centroid-based `Tracker` and `EventManager` (`STARTED`, `HELD`, `ENDED`) callbacks.
+- **Temporal & Feature APIs**: `FeatureExtractor`, `TemporalBuffer`, `TemporalGestureEngine`, and rule/ML classifier adapters.
+- **Opt-in Preprocessing & Drawing**: CLAHE, gamma/contrast correction, bilateral/Gaussian/median denoising (`ImageEnhancer`), plus OpenCV `DrawingStyle` and `OverlayManager`.
+- **CLI Tooling**: `gestures` CLI for asset/pack inspection, camera diagnostics, demos, and synthetic-frame inference benchmarks.
 
 ## Installation
 
-You can install the package in development mode using `pip`:
+Requires **Python 3.10+**. From the repository root:
 
-```bash
-git clone https://github.com/yourusername/gestures.git
-cd gestures
-pip install -e .
+```powershell
+python -m pip install -e .
 ```
 
-Dependencies (`opencv-python`, `mediapipe`, `numpy`) will be installed automatically.
+For development and running tests:
 
-## Quickstart
+```powershell
+python -m pip install -e ".[dev]"
+```
 
-The high-level API is the fastest way to get an event-driven application on a
-camera feed:
+> **Note on model assets:** `.task` binary files are excluded from git via `.gitignore`. Place `hand_landmarker.task`, `face_landmarker.task`, and `pose_landmarker.task` in `gestures/models/` or supply a local path via `Model.load("hand", model_path="...")`.
+
+## Quick Start
+
+### Hand, Face & Pose via `Vision`
 
 ```python
 from gestures import GestureState, Vision
-from gestures.packs import numbers, static
+from gestures.packs import static
 
 vision = (
-    Vision.hand(packs=static.pack + numbers.pack, tracking=True)
-    .on("THUMBS_UP", GestureState.STARTED, lambda event: print("Nice!"))
+    Vision.hand(packs=static.pack)
+    .on("THUMBS_UP", GestureState.STARTED, lambda event: print("Thumbs up!"))
 )
 
 vision.camera(width=640, height=480).run()
 ```
 
-The lower-level API remains available when you need custom models or precise
-pipeline composition:
+Face and pose workflows follow the same pattern:
 
 ```python
-from gestures import Camera, HandModel, VisionConfig, VisionPipeline
-from gestures.packs import static
+from gestures import GestureState, Vision
 
-hand_model = HandModel(
-    config=VisionConfig(landmark=True, gesture=True, annotations=True, tracking=True),
-    gesture_pack=static.pack,
+face = Vision.face(expressions=True).on(
+    "SMILE", GestureState.STARTED, lambda event: print("Smile detected")
 )
-Camera().run(process_fn=VisionPipeline({"hand": hand_model}).process_frame)
-```
+face.camera().run()
 
-For the legacy enum API:
-
-```python
-from gestures import HandGesture, HandModel, VisionConfig
-
-hand_model = HandModel(
-    config=VisionConfig(gesture=True),
-    enabled_gestures=[HandGesture.THUMBS_UP, HandGesture.PEACE_SIGN],
+pose = Vision.pose(actions=True).on(
+    "SQUAT", GestureState.STARTED, lambda event: print("Squat detected")
 )
+pose.camera().run()
 ```
 
-### Temporal gestures
-
-Temporal classifiers receive a separate feature sequence for each tracked
-hand. The built-in rules make a useful starting point for swipes and waves:
+For still images or recorded video files:
 
 ```python
-from gestures import GestureDefinition, GesturePack, RuleBasedTemporalClassifier, Vision, swipe_left, swipe_right, wave
-
-dynamic_pack = GesturePack("dynamic", [
-    GestureDefinition("WAVE", lambda _landmarks, _fingers: False),
-    GestureDefinition("SWIPE_LEFT", lambda _landmarks, _fingers: False),
-    GestureDefinition("SWIPE_RIGHT", lambda _landmarks, _fingers: False),
-])
-dynamic_rules = RuleBasedTemporalClassifier({
-    "WAVE": wave,
-    "SWIPE_LEFT": swipe_left,
-    "SWIPE_RIGHT": swipe_right,
-}, min_frames=7)
-
-Vision.hand(packs=dynamic_pack, temporal_classifier=dynamic_rules).camera().run()
+vision = Vision.hand()
+vision.image("still.jpg").run()
+vision.video("recording.mp4").run()
 ```
 
-### Model registry and assets
-
-Custom models can be registered as factories. Every `create` call gets a fresh
-instance, which avoids sharing detector resources. The registry includes
-`hand`, `face`, and `pose`; the latter two require `model_path` until task
-assets are bundled:
+### Composing Gesture Packs
 
 ```python
-from gestures import model_registry
+from gestures.packs import asl, mudras, numbers, static
 
-model_registry.register("my_model", MyCustomModel)
-model = model_registry.create("my_model", config=my_config)
+hand_gestures = static.pack + numbers.pack + asl.pack + mudras.pack
 ```
 
-`get_model_loader()` resolves bundled assets and can resolve a user-provided
-local path. Remote downloads are explicit and require a caller-supplied cache
-directory plus SHA-256 checksum.
+### Multi-Model Pipeline & Opt-In Preprocessing
 
 ```python
-from gestures import get_model_loader
+from gestures import (
+    Camera,
+    FaceModel,
+    HandModel,
+    ImageEnhancer,
+    VisionConfig,
+    VisionPipeline,
+)
 
-hand_task = get_model_loader().resolve("hand")
+hand = HandModel(config=VisionConfig(landmark=True, gesture=True))
+face = FaceModel(config=VisionConfig(landmark=True, gesture=True))
+
+pipeline = VisionPipeline(
+    models={"hand": hand, "face": face},
+    preprocessors=[ImageEnhancer(denoise=False, lighting=True)],
+)
+
+Camera().run(process_fn=pipeline.process_frame)
 ```
 
-## Structure Overview
+### Backend-Neutral `Model` Contract
 
-See [repo_structure.md](repo_structure.md) for a detailed breakdown of the codebase architecture.
+```python
+from gestures import Frame, Model, VisionConfig
 
-### The Gesture Pack System
+frame = Frame.from_image(image)
+with Model.load("hand", config=VisionConfig(gesture=True)) as model:
+    result = model.infer(frame)
+    annotated = model.annotate(frame.image, result)
+```
 
-The new gesture pack system found in `gestures/packs/` allows you to define custom logic for gestures based on landmark geometry and finger states. 
+## Command-Line Interface
 
-Available packs out of the box:
-*   `from gestures.packs import static`: Common gestures like Thumbs Up, Peace, OK, Pinch.
-*   `from gestures.packs import numbers`: Finger counting 0-9.
-*   `from gestures.packs import asl`: American Sign Language fingerspelling.
-*   `from gestures.packs import mudras`: Classical Indian Bharatanatyam mudras.
+```text
+gestures info
+gestures test-cam
+gestures demo --model hand --pack static
+gestures demo --model face
+gestures demo --model pose
+gestures benchmark --frames 60
+```
 
-The canonical module paths are `gestures.packs.hand.static`,
-`gestures.packs.hand.numbers`, `gestures.packs.hand.alphabets.asl`, and
-`gestures.packs.hand.mudras.basic`.
+## Tests
 
-## License
+Run the test suite from the repository root:
 
-MIT License
+```powershell
+python -m pytest
+```
+
+## Documentation
+
+- [features.md](features.md) — Public API and component guide
+- [graph.md](graph.md) — Architecture and frame-processing flow

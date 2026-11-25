@@ -20,7 +20,11 @@ def dist(p1: Landmark, p2: Landmark) -> float:
 
 def dist3d(p1: Landmark, p2: Landmark) -> float:
     """Euclidean distance between two landmarks (3D)."""
-    return math.sqrt((p1.x - p2.x) ** 2 + (p1.y - p2.y) ** 2 + (p1.z - p2.z) ** 2)
+    dx = p1.x - p2.x
+    dy = p1.y - p2.y
+    dz = p1.z - p2.z
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+
 
 
 def angle(a: Landmark, b: Landmark, c: Landmark) -> float:

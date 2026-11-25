@@ -43,6 +43,36 @@ class Frame:
         """Time delta since epoch — useful for velocity calculations."""
         return self.timestamp
 
+    @property
+    def shape(self) -> tuple[int, ...]:
+        """Shape of the underlying image array."""
+        return self.image.shape if self.image is not None else (0, 0, 0)
+
+    @property
+    def dtype(self) -> Any:
+        """Data type of the underlying image array."""
+        return self.image.dtype if self.image is not None else None
+
+    def copy(self) -> Frame:
+        """Return a copy of this frame, copying the underlying image array."""
+        return Frame(
+            image=self.image.copy() if self.image is not None else None,
+            frame_id=self.frame_id,
+            timestamp=self.timestamp,
+            width=self.width,
+            height=self.height,
+            fps=self.fps,
+            source=self.source,
+        )
+
+    def to_image(self) -> np.ndarray:
+        """Return the underlying OpenCV BGR image array."""
+        return self.image
+
+    def __array__(self, dtype=None) -> np.ndarray:
+        """Support numpy array conversion protocol (e.g. np.asarray(frame))."""
+        return np.asarray(self.image, dtype=dtype)
+
     @staticmethod
     def from_image(image: np.ndarray, source: str = "unknown", frame_id: int = 0, fps: float = 0.0) -> Frame:
         """Create a Frame from a raw numpy array."""

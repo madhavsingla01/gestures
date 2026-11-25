@@ -39,16 +39,17 @@ class FeatureExtractor:
         self.history = deque(maxlen=history_size)
         self._last_time: float | None = None
 
-    def extract(self, landmarks) -> Features:
+    def extract(self, landmarks, timestamp: float | None = None) -> Features:
         """
         Extracts spatial features (distances, angles, ratios) and temporal 
         features (velocities) based on the history buffer.
         
         Args:
-            landmarks (HandLandmarks): The current frame's landmarks.
+            landmarks: The current frame's landmarks.
+            timestamp: Optional capture timestamp for deterministic velocity.
         """
-        now = time.time()
-        dt = (now - self._last_time) if self._last_time else 1.0
+        now = time.time() if timestamp is None else float(timestamp)
+        dt = (now - self._last_time) if self._last_time is not None else 1.0
         dt = max(dt, 1e-6)  # prevent division by zero
         self._last_time = now
         

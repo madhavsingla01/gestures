@@ -1,7 +1,18 @@
 """Regression tests for per-track temporal gesture recognition."""
 
-from gestures.gesture.feature_extractor import Features
-from gestures.temporal import RuleBasedTemporalClassifier, TemporalGestureEngine, swipe_left, swipe_right, wave
+import pytest
+
+from gestures.gesture.feature_extractor import FeatureExtractor, Features
+from gestures.hand.hand_landmarks import HandLandmarks
+from gestures.core.types import Landmark
+from gestures.temporal import (
+    RuleBasedTemporalClassifier,
+    TemporalBuffer,
+    TemporalGestureEngine,
+    swipe_left,
+    swipe_right,
+    wave,
+)
 
 
 def _features(x: float) -> Features:
@@ -25,6 +36,38 @@ def test_swipe_rules_recognize_direction():
 def test_wave_rule_requires_reversals():
     moving_side_to_side = tuple(_frame(x) for x in (0.30, 0.40, 0.50, 0.40, 0.30, 0.40, 0.50))
     assert wave(moving_side_to_side)
+    assert not wave(())
+    assert not wave(tuple(_frame(x) for x in (0.3, 0.4, 0.3)))
+
+
+def test_swipe_threshold_is_inclusive_and_empty_sequences_do_not_match():
+    assert swipe_left(tuple(_frame(x) for x in (0.5, 0.35)), min_distance=0.15)
+    assert swipe_right(tuple(_frame(x) for x in (0.5, 0.65)), min_distance=0.15)
+    assert not swipe_left(())
+    assert not swipe_right(())
+
+
+def test_temporal_buffer_count_boundaries():
+    buffer = TemporalBuffer(max_size=3)
+    buffer.push(_features(0.1), timestamp=1.0)
+    buffer.push(_features(0.2), timestamp=2.0)
+
+    assert buffer.last(0) == ()
+    assert len(buffer.last(1)) == 1
+    assert len(buffer.last(3)) == 2
+    with pytest.raises(ValueError, match="non-negative"):
+        buffer.last(-1)
+
+
+def test_feature_velocity_uses_capture_timestamp_interval():
+    extractor = FeatureExtractor()
+    first = HandLandmarks(Landmark(0.2, 0.5) for _ in range(21))
+    second = HandLandmarks(Landmark(0.4, 0.5) for _ in range(21))
+
+    extractor.extract(first, timestamp=1.0)
+    features = extractor.extract(second, timestamp=1.5)
+
+    assert features.velocities["wrist_velocity_x"] == pytest.approx(0.4)
 
 
 def test_temporal_engine_keeps_histories_separate_by_track():

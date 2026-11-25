@@ -9,8 +9,20 @@ Each object is also available from its canonical module under
 ``gestures.packs.hand``.
 """
 
+from gestures.packs.base import GestureDefinition, GesturePack, UNKNOWN
+from gestures.packs import face, pose
 from gestures.packs.hand import numbers, static
 from gestures.packs.hand.alphabets import asl
 from gestures.packs.hand.mudras import basic as mudras
 
-__all__ = ["static", "numbers", "asl", "mudras"]
+__all__ = [
+    "GestureDefinition",
+    "GesturePack",
+    "UNKNOWN",
+    "static",
+    "numbers",
+    "asl",
+    "mudras",
+    "face",
+    "pose",
+]

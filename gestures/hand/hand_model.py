@@ -48,6 +48,15 @@ class HandModel(BaseVisionModel, LandmarkCapability, BBoxCapability, GestureCapa
         model = HandModel(config=VisionConfig(), model_path="path/to/model.task")
     """
 
+    task_name = "hand"
+    backend_name = "mediapipe"
+    supports_landmarks = True
+    supports_tracking = True
+    supports_gestures = True
+    supports_temporal = True
+    supports_multi_object = True
+    supports_annotation = True
+
     def __init__(
         self,
         config: VisionConfig,
@@ -110,7 +119,7 @@ class HandModel(BaseVisionModel, LandmarkCapability, BBoxCapability, GestureCapa
             from gestures.core.exceptions import ModelLoadError
             raise ModelLoadError(model_path=str(self.model_path), reason=str(e))
 
-    def detect(self, image: np.ndarray) -> VisionResult:
+    def detect(self, image: np.ndarray, mp_image: Any = None) -> VisionResult:
         """Run detection and normalize all data into a self-contained VisionResult.
 
         The raw MediaPipe objects are converted into library-owned types
@@ -119,7 +128,15 @@ class HandModel(BaseVisionModel, LandmarkCapability, BBoxCapability, GestureCapa
         """
         result = VisionResult()
 
-        mp_result = self.detector.detect(image)
+        if mp_image is not None:
+            try:
+                mp_result = self.detector.detect(image, mp_image=mp_image)
+            except TypeError:
+                mp_result = self.detector.detect(image)
+        else:
+            mp_result = self.detector.detect(image)
+
+
 
         if not mp_result.hand_landmarks:
             # Let the tracker age absent hands so stale IDs cannot be matched
@@ -190,7 +207,11 @@ class HandModel(BaseVisionModel, LandmarkCapability, BBoxCapability, GestureCapa
             # Extract features (spatial and temporal)
             from gestures.gesture.feature_extractor import FeatureExtractor
             extractor = self.feature_extractors.setdefault(track_id, FeatureExtractor())
-            features = extractor.extract(hand)
+            timestamp = getattr(result, "timestamp", None)
+            try:
+                features = extractor.extract(hand, timestamp=timestamp)
+            except TypeError:
+                features = extractor.extract(hand)
                 
             result.features.append(features)
             
@@ -265,7 +286,8 @@ class HandModel(BaseVisionModel, LandmarkCapability, BBoxCapability, GestureCapa
     def _gesture_for_label(self, label: str) -> Any:
         """Resolve a pack gesture or create a displayable classifier result."""
         if label == "UNKNOWN":
-            return None
+            from gestures.packs.base import UNKNOWN
+            return UNKNOWN
         if self.gesture_pack is not None:
             packed_gesture = self.gesture_pack.get(label)
             if packed_gesture is not None:
@@ -303,5 +325,5 @@ class HandModel(BaseVisionModel, LandmarkCapability, BBoxCapability, GestureCapa
             if tid not in current_ids:
                 del self.feature_extractors[tid]
 
-    def draw(self, image: np.ndarray, result: VisionResult) -> np.ndarray:
-        return draw_hand_results(image, result, self.config, style=self.drawing_style)
+    def draw(self, image: np.ndarray, result: VisionResult, copy: bool = True) -> np.ndarray:
+        return draw_hand_results(image, result, self.config, style=self.drawing_style, copy=copy)

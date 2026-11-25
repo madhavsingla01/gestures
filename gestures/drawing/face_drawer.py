@@ -6,12 +6,21 @@ import cv2
 import numpy as np
 
 
-def draw_face_results(image, result, config, drawing_style=None):
-    """Draw face landmarks, boxes, expressions, and stable tracking IDs when requested."""
-    output = np.copy(image)
+def draw_face_results(image, result, config, drawing_style=None, copy: bool = True):
+    """Draw face landmarks, boxes, expressions, and stable tracking IDs when requested.
+    
+    Args:
+        image: BGR image array.
+        result: VisionResult from face detection.
+        config: VisionConfig controlling elements to draw.
+        drawing_style: Optional DrawingStyle instance.
+        copy: If True, draws on a copy; if False, draws in-place.
+    """
+    output = np.copy(image) if copy else image
     if not result.detected or not result.landmarks:
         return output
     height, width = output.shape[:2]
+
 
     # Resolve colors (fallback to cyan/yellow if style not specified)
     landmark_color = (255, 200, 0)

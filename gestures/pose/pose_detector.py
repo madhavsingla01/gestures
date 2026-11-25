@@ -40,8 +40,13 @@ class MediaPipePoseDetector:
         except Exception as error:
             raise ModelLoadError(model_path=str(path), reason=str(error)) from error
 
-    def detect(self, image):
-        """Run detection on an OpenCV BGR image."""
+    def detect(self, image, mp_image=None):
+        """Run detection on an OpenCV BGR image or pre-converted MediaPipe Image."""
+        if mp_image is not None:
+            return self.detector.detect(mp_image)
+        if isinstance(image, mp.Image):
+            return self.detector.detect(image)
+
         rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-        return self.detector.detect(mp_image)
+        return self.detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
+

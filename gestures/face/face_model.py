@@ -61,6 +61,14 @@ class FaceModel(
         - Cross-frame tracking with persistent track IDs
     """
 
+    task_name = "face"
+    backend_name = "mediapipe"
+    supports_landmarks = True
+    supports_tracking = True
+    supports_gestures = True
+    supports_multi_object = True
+    supports_annotation = True
+
     def __init__(
         self,
         config: VisionConfig,
@@ -109,14 +117,22 @@ class FaceModel(
             logger.error(f"Failed to load FaceModel: {error}")
             raise ModelLoadError(model_path=str(self.model_path), reason=str(error)) from error
 
-    def detect(self, image: np.ndarray) -> VisionResult:
+    def detect(self, image: np.ndarray, mp_image: Any = None) -> VisionResult:
         """Run face detection and normalize all output into a VisionResult."""
         result = VisionResult()
 
         if self.detector is None:
             return result
 
-        raw_result = self.detector.detect(image)
+        if mp_image is not None:
+            try:
+                raw_result = self.detector.detect(image, mp_image=mp_image)
+            except TypeError:
+                raw_result = self.detector.detect(image)
+        else:
+            raw_result = self.detector.detect(image)
+
+
 
         if not raw_result.face_landmarks:
             if self.tracker is not None:
@@ -265,6 +281,6 @@ class FaceModel(
                     )
                 )
 
-    def draw(self, image: np.ndarray, result: VisionResult) -> np.ndarray:
+    def draw(self, image: np.ndarray, result: VisionResult, copy: bool = True) -> np.ndarray:
         """Render face annotations, bounding boxes, and expressions onto the frame."""
-        return draw_face_results(image, result, self.config, drawing_style=self.drawing_style)
+        return draw_face_results(image, result, self.config, drawing_style=self.drawing_style, copy=copy)

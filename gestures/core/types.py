@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import sqrt
 
 
 @dataclass(slots=True)
@@ -21,12 +22,11 @@ class Landmark:
 
     def distance_to(self, other: Landmark) -> float:
         """Calculates the 3D Euclidean distance to another landmark."""
-        import math
-        return math.sqrt(
-            (self.x - other.x)**2 + 
-            (self.y - other.y)**2 + 
-            (self.z - other.z)**2
-        )
+        dx = self.x - other.x
+        dy = self.y - other.y
+        dz = self.z - other.z
+        return sqrt(dx * dx + dy * dy + dz * dz)
+
 
 
 @dataclass(slots=True)

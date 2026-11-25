@@ -51,6 +51,10 @@ class FrameBuffer:
         
         Returns fewer frames if the buffer doesn't have N frames yet.
         """
+        if n < 0:
+            raise ValueError("n must be non-negative.")
+        if n == 0:
+            return []
         frames = list(self._buffer)
         return frames[-n:] if n < len(frames) else frames
     

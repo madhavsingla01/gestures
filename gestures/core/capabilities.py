@@ -2,11 +2,25 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, TYPE_CHECKING
 
 if TYPE_CHECKING:
     import numpy as np
     from gestures.core.result import VisionResult
+
+
+@dataclass(frozen=True, slots=True)
+class ModelCapabilities:
+    """Features a vision task model supports, independent of config settings."""
+
+    task: str
+    landmarks: bool
+    tracking: bool
+    gestures: bool
+    temporal: bool
+    multi_object: bool
+    annotation: bool
 
 
 class LandmarkCapability:

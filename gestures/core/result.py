@@ -24,6 +24,7 @@ class VisionResult:
         confidence: Per-object detection confidence scores.
         track_ids: Consistent ID for each object across frames.
         image: Annotated output image (numpy array), populated by ``draw()``.
+        task: Semantic task name, populated by the model processing pipeline.
     """
 
     detected: bool = False
@@ -36,3 +37,4 @@ class VisionResult:
     blendshapes: list[dict[str, float]] | None = field(default=None)
     track_ids: list[int] | None = field(default=None)
     image: Any | None = field(default=None, repr=False)
+    task: str | None = None

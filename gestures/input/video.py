@@ -22,26 +22,32 @@ class Video(BaseInput):
     def start(self) -> 'Video':
         self.cap = cv2.VideoCapture(self.filepath)
         if not self.cap.isOpened():
+            self.cap.release()
+            self.cap = None
             raise FileNotFoundError(f"Failed to open video file: {self.filepath}")
         return self
 
     def stop(self) -> None:
-        if self.cap is not None and self.cap.isOpened():
-            self.cap.release()
-            self.cap = None
+        if self.cap is not None:
+            try:
+                self.cap.release()
+            finally:
+                self.cap = None
         cv2.destroyAllWindows()
 
-    def run(self, process_fn: Callable[[np.ndarray], np.ndarray] | None = None, **kwargs: Any) -> None:
+    def run(self, process_fn: Callable[[Any], Any] | None = None, **kwargs: Any) -> None:
+        from gestures.core.frame import Frame
+
         self.start()
-        logger.info(f"Playing video: {self.filepath}")
-        cv2.namedWindow("Vision Framework Feed", cv2.WINDOW_NORMAL)
-        
         is_paused = False
+        frame_count = 0
         
         try:
+            logger.info(f"Playing video: {self.filepath}")
+            cv2.namedWindow("Vision Framework Feed", cv2.WINDOW_NORMAL)
             while True:
                 if not is_paused:
-                    success, frame = self.cap.read()
+                    success, raw = self.cap.read()
                     
                     if not success:
                         if self.loop:
@@ -51,8 +57,19 @@ class Video(BaseInput):
                             logger.info("Video playback finished.")
                             break
 
+                    frame_obj = Frame(
+                        image=raw,
+                        frame_id=frame_count,
+                        fps=float(self.max_fps),
+                        source="video",
+                    )
+                    frame_count += 1
+
                     if process_fn:
-                        frame = process_fn(frame)
+                        processed = process_fn(frame_obj)
+                        frame = processed.image if isinstance(processed, Frame) else processed
+                    else:
+                        frame = raw
 
                 cv2.imshow("Vision Framework Feed", frame)
 
