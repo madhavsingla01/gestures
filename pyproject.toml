@@ -19,6 +19,24 @@ dependencies = [
 gestures = "gestures.cli:main"
 
 [project.optional-dependencies]
+screen = [
+    "pillow>=9.0",
+]
+viz = [
+    "matplotlib>=3.7",
+]
+onnx = [
+    "onnxruntime>=1.16",
+]
+pytorch = [
+    "torch>=2.0",
+]
+tflite = [
+    "ai-edge-litert>=1.0",
+]
+openvino = [
+    "openvino>=2023.0",
+]
 dev = [
     "pytest>=7.0",
     "mypy>=1.0",

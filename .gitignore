@@ -30,7 +30,7 @@ Thumbs.db
 # Model binaries (not stored in git)
 *.task
 
-# Exclude local apps, audit/CI scripts, extra reports, and non-library files
+# Exclude local apps, audit/CI scripts, extra reports, roadmap docs, and non-library files
 apps/
 audit/
 .github/
@@ -40,3 +40,4 @@ main.py
 test_cameras.py
 IMPROVEMENT_REPORT.md
 repo_structure.md
+gestures/gestures-roadmap/
