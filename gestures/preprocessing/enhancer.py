@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 import numpy as np
 
-from gestures.core.processors import BasePreprocessor
+from gestures.core.processors import BasePreprocessor, register_enhancer_factory
 from gestures.preprocessing.lighting import LightingEnhancer
 from gestures.preprocessing.noise import NoiseReducer
 
@@ -82,3 +82,7 @@ class ImageEnhancer(BasePreprocessor):
 
 # Ergonomic alias
 LightingAndNoiseReducer = ImageEnhancer
+
+register_enhancer_factory(ImageEnhancer)
+
+__all__ = ["ImageEnhancer", "LightingAndNoiseReducer"]

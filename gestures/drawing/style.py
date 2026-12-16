@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Union
-from gestures.drawing.overlay_drawer import resolve_color
+from gestures.drawing.colors import resolve_color
 
 
 @dataclass
@@ -80,3 +80,6 @@ class DrawingStyle:
     
     def __post_init__(self):
         self._resolve_all()
+
+
+__all__ = ["DrawingStyle"]

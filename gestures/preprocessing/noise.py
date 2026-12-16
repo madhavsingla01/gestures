@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 
 from gestures.core.processors import BasePreprocessor
+from gestures.preprocessing._utils import apply_preserving_alpha
 
 
 def reduce_noise_bilateral(
@@ -33,14 +34,10 @@ def reduce_noise_bilateral(
     if not isinstance(image, np.ndarray) or image.size == 0:
         return image
 
-    # 4-channel BGRA image: bilateralFilter requires 1 or 3 channels
-    if len(image.shape) == 3 and image.shape[2] == 4:
-        bgr = image[:, :, :3]
-        alpha = image[:, :, 3:]
-        denoised_bgr = cv2.bilateralFilter(bgr, int(d), float(sigma_color), float(sigma_space))
-        return np.concatenate((denoised_bgr, alpha), axis=2)
-
-    return cv2.bilateralFilter(image, int(d), float(sigma_color), float(sigma_space))
+    return apply_preserving_alpha(
+        image,
+        lambda img: cv2.bilateralFilter(img, int(d), float(sigma_color), float(sigma_space)),
+    )
 
 
 def reduce_noise_gaussian(
@@ -68,7 +65,10 @@ def reduce_noise_gaussian(
     kx = max(1, kx if kx % 2 != 0 else kx + 1)
     ky = max(1, ky if ky % 2 != 0 else ky + 1)
 
-    return cv2.GaussianBlur(image, (kx, ky), float(sigma_x), sigmaY=float(sigma_y))
+    return apply_preserving_alpha(
+        image,
+        lambda img: cv2.GaussianBlur(img, (kx, ky), float(sigma_x), sigmaY=float(sigma_y)),
+    )
 
 
 def reduce_noise_median(image: np.ndarray, ksize: int = 3) -> np.ndarray:
@@ -85,7 +85,7 @@ def reduce_noise_median(image: np.ndarray, ksize: int = 3) -> np.ndarray:
         return image
 
     k = max(3, ksize if ksize % 2 != 0 else ksize + 1)
-    return cv2.medianBlur(image, k)
+    return apply_preserving_alpha(image, lambda img: cv2.medianBlur(img, k))
 
 
 class NoiseReducer(BasePreprocessor):
@@ -139,3 +139,11 @@ class NoiseReducer(BasePreprocessor):
 
         # Fallback to bilateral
         return reduce_noise_bilateral(image, d=self.d, sigma_color=self.sigma_color, sigma_space=self.sigma_space)
+
+
+__all__ = [
+    "reduce_noise_bilateral",
+    "reduce_noise_gaussian",
+    "reduce_noise_median",
+    "NoiseReducer",
+]

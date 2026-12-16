@@ -2,9 +2,26 @@
 
 from __future__ import annotations
 
-import cv2
+from typing import TYPE_CHECKING
+
 import numpy as np
 
+from gestures.drawing.common import (
+    BaseResultRenderer,
+    draw_bboxes,
+    draw_connections,
+    draw_label,
+    draw_landmark_points,
+    landmark_anchor,
+    landmarks_to_pixels,
+    prepare_canvas,
+    resolve_style_color,
+)
+
+if TYPE_CHECKING:
+    from gestures.core.config import VisionConfig
+    from gestures.core.result import VisionResult
+    from gestures.drawing.style import DrawingStyle
 
 # MediaPipe PoseLandmarker topology.
 POSE_CONNECTIONS = [
@@ -16,72 +33,101 @@ POSE_CONNECTIONS = [
 ]
 
 
-def draw_pose_results(image, result, config, copy: bool = True):
+def draw_pose_results(
+    image: np.ndarray,
+    result: VisionResult,
+    config: VisionConfig,
+    copy: bool = True,
+    *,
+    style: DrawingStyle | None = None,
+    drawing_style: DrawingStyle | None = None,
+) -> np.ndarray:
     """Draw normalized pose landmarks and their standard skeleton.
-    
+
     Args:
         image: BGR image array.
         result: VisionResult from pose detection.
         config: VisionConfig controlling elements to draw.
         copy: If True, draws on a copy; if False, draws in-place.
+        style: Optional DrawingStyle instance.
+        drawing_style: Keyword alias for ``style``.
     """
-    output = np.copy(image) if copy else image
+    output, width, height = prepare_canvas(image, copy=copy)
     if not result.detected or not result.landmarks:
         return output
-    height, width = output.shape[:2]
 
+    active_style = style if style is not None else drawing_style
+    connection_color = resolve_style_color(active_style, "connection_color", (0, 255, 255))
+    connection_thickness = getattr(active_style, "connection_thickness", 2) if active_style is not None else 2
+    landmark_color = resolve_style_color(active_style, "landmark_color", (0, 140, 255))
+    landmark_radius = getattr(active_style, "landmark_radius", 2) if active_style is not None else 2
+    bbox_color = resolve_style_color(active_style, "bbox_color", (0, 255, 255))
+    bbox_thickness = getattr(active_style, "bbox_thickness", 2) if active_style is not None else 2
+    annotation_color = resolve_style_color(active_style, "annotation_color", (0, 255, 255))
+    annotation_scale = getattr(active_style, "annotation_scale", 0.8) if active_style is not None else 0.8
+    annotation_thickness = getattr(active_style, "annotation_thickness", 2) if active_style is not None else 2
 
-    for landmarks in result.landmarks:
-        points = [(int(point.x * width), int(point.y * height)) for point in landmarks]
-        if config.landmark:
-            if config.connections:
-                for first, second in POSE_CONNECTIONS:
-                    if first < len(points) and second < len(points):
-                        cv2.line(output, points[first], points[second], (0, 255, 255), 2, cv2.LINE_AA)
-            for point in points:
-                cv2.circle(output, point, 2, (0, 140, 255), -1, cv2.LINE_AA)
+    if config.landmark:
+        for landmarks in result.landmarks:
+            if not landmarks:
+                continue
+            points = landmarks_to_pixels(landmarks, width, height)
+            if getattr(config, "connections", True):
+                draw_connections(
+                    output,
+                    points,
+                    POSE_CONNECTIONS,
+                    connection_color,
+                    thickness=connection_thickness,
+                )
+            draw_landmark_points(output, points, radius=landmark_radius, color=landmark_color)
 
     if config.bbox and result.bbox:
-        for bbox in result.bbox:
-            cv2.rectangle(
-                output,
-                (int(bbox.x_min * width), int(bbox.y_min * height)),
-                (int(bbox.x_max * width), int(bbox.y_max * height)),
-                (0, 255, 255),
-                2,
-            )
+        draw_bboxes(output, result.bbox, width, height, color=bbox_color, thickness=bbox_thickness)
 
-    if getattr(config, 'annotations', False) and result.landmarks:
+    if getattr(config, "annotations", False) and result.landmarks:
         for i, landmarks in enumerate(result.landmarks):
-            x_min = min(point.x for point in landmarks)
-            y_min = min(point.y for point in landmarks)
-            px = max(10, int(x_min * width))
-            py = max(30, int(y_min * height) - 15)
+            if not landmarks:
+                continue
+            origin = landmark_anchor(landmarks, width, height, offset_y=-15, min_x=10, min_y=30)
+            if origin is None:
+                continue
 
             label_parts = []
-            if getattr(result, 'track_ids', None) and i < len(result.track_ids):
-                label_parts.append(f"[ID {result.track_ids[i]}]")
-            
-            # Check action / gesture
-            action_list = getattr(result, 'gesture', None) or getattr(result, 'action', None)
+            track_ids = getattr(result, "track_ids", None)
+            if track_ids and i < len(track_ids):
+                label_parts.append(f"[ID {track_ids[i]}]")
+
+            action_list = getattr(result, "gesture", None) or getattr(result, "action", None)
             if action_list and i < len(action_list):
                 action = action_list[i]
-                if action and hasattr(action, 'name') and action.name != "UNKNOWN":
+                if action and hasattr(action, "name") and action.name != "UNKNOWN":
                     label_parts.append(action.name.replace("_", " ").title())
                 elif isinstance(action, str) and action != "UNKNOWN":
                     label_parts.append(action)
 
             if label_parts:
-                text = " ".join(label_parts)
-                cv2.putText(
+                draw_label(
                     output,
-                    text,
-                    (px, py),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.8,
-                    (0, 255, 255),
-                    2,
-                    cv2.LINE_AA,
+                    " ".join(label_parts),
+                    origin,
+                    scale=annotation_scale,
+                    color=annotation_color,
+                    thickness=annotation_thickness,
                 )
 
     return output
+
+
+class PoseRenderer(BaseResultRenderer):
+    """Concrete :class:`~gestures.core.protocols.ResultRenderer` for pose results."""
+
+    def __init__(
+        self,
+        config: VisionConfig | None = None,
+        style: DrawingStyle | None = None,
+    ) -> None:
+        super().__init__(draw_pose_results, config=config, style=style)
+
+
+__all__ = ["POSE_CONNECTIONS", "PoseRenderer", "draw_pose_results"]

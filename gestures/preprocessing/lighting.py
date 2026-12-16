@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from gestures.core.processors import BasePreprocessor
+from gestures.preprocessing._utils import apply_preserving_alpha
 
 
 def apply_clahe(
@@ -34,24 +35,19 @@ def apply_clahe(
 
     clahe = cv2.createCLAHE(clipLimit=float(clip_limit), tileGridSize=tile_grid_size)
 
-    # Grayscale image (2D)
-    if len(image.shape) == 2:
-        return clahe.apply(image)
+    def _clahe_bgr_or_gray(img: np.ndarray) -> np.ndarray:
+        if img.ndim == 2:
+            return clahe.apply(img)
+        if img.ndim == 3 and img.shape[2] == 3:
+            lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+            l_channel, a_channel, b_channel = cv2.split(lab)
+            cl = clahe.apply(l_channel)
+            merged = cv2.merge((cl, a_channel, b_channel))
+            return cv2.cvtColor(merged, cv2.COLOR_LAB2BGR)
+        return img
 
-    # 3-channel BGR image
-    if len(image.shape) == 3 and image.shape[2] == 3:
-        lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
-        l_channel, a_channel, b_channel = cv2.split(lab)
-        cl = clahe.apply(l_channel)
-        merged = cv2.merge((cl, a_channel, b_channel))
-        return cv2.cvtColor(merged, cv2.COLOR_LAB2BGR)
-
-    # 4-channel BGRA image
-    if len(image.shape) == 3 and image.shape[2] == 4:
-        bgr = image[:, :, :3]
-        alpha = image[:, :, 3:]
-        enhanced_bgr = apply_clahe(bgr, clip_limit=clip_limit, tile_grid_size=tile_grid_size)
-        return np.concatenate((enhanced_bgr, alpha), axis=2)
+    if image.ndim == 2 or (image.ndim == 3 and image.shape[2] in (3, 4)):
+        return apply_preserving_alpha(image, _clahe_bgr_or_gray)
 
     return image
 
@@ -80,7 +76,10 @@ def adjust_gamma(image: np.ndarray, gamma: float = 1.0) -> np.ndarray:
 
     inv_gamma = 1.0 / gamma
     table = np.array([((i / 255.0) ** inv_gamma) * 255 for i in range(256)]).astype(np.uint8)
-    return cv2.LUT(image, table)
+    result = apply_preserving_alpha(image, lambda img: cv2.LUT(img, table))
+    if image.ndim == 3 and image.shape[2] == 1 and result.ndim == 2:
+        return result[:, :, np.newaxis]
+    return result
 
 
 def auto_gamma(
@@ -106,10 +105,11 @@ def auto_gamma(
     if not isinstance(image, np.ndarray) or image.size == 0:
         return image
 
-    if len(image.shape) == 2:
+    if image.ndim == 2 or (image.ndim == 3 and image.shape[2] == 1):
         mean_lum = float(np.mean(image))
-    elif len(image.shape) == 3:
-        lab = cv2.cvtColor(image[:, :, :3], cv2.COLOR_BGR2LAB)
+    elif image.ndim == 3 and image.shape[2] in (3, 4):
+        bgr = np.ascontiguousarray(image[:, :, :3])
+        lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)
         mean_lum = float(np.mean(lab[:, :, 0]))
     else:
         return image
@@ -156,21 +156,19 @@ def auto_contrast(image: np.ndarray, clip_percentile: float = 1.0) -> np.ndarray
         stretched = (channel.astype(np.float32) - p_low) * (255.0 / (p_high - p_low))
         return np.clip(stretched, 0, 255).astype(np.uint8)
 
-    if len(image.shape) == 2:
-        return _stretch_channel(image)
+    def _stretch_image(img: np.ndarray) -> np.ndarray:
+        if img.ndim == 2:
+            return _stretch_channel(img)
+        if img.ndim == 3 and img.shape[2] == 3:
+            lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+            l_ch, a_ch, b_ch = cv2.split(lab)
+            l_stretched = _stretch_channel(l_ch)
+            merged = cv2.merge((l_stretched, a_ch, b_ch))
+            return cv2.cvtColor(merged, cv2.COLOR_LAB2BGR)
+        return img
 
-    if len(image.shape) == 3 and image.shape[2] == 3:
-        lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
-        l_ch, a_ch, b_ch = cv2.split(lab)
-        l_stretched = _stretch_channel(l_ch)
-        merged = cv2.merge((l_stretched, a_ch, b_ch))
-        return cv2.cvtColor(merged, cv2.COLOR_LAB2BGR)
-
-    if len(image.shape) == 3 and image.shape[2] == 4:
-        bgr = image[:, :, :3]
-        alpha = image[:, :, 3:]
-        stretched_bgr = auto_contrast(bgr, clip_percentile=clip_percentile)
-        return np.concatenate((stretched_bgr, alpha), axis=2)
+    if image.ndim == 2 or (image.ndim == 3 and image.shape[2] in (3, 4)):
+        return apply_preserving_alpha(image, _stretch_image)
 
     return image
 
@@ -267,3 +265,14 @@ class LightingEnhancer(BasePreprocessor):
 
         # Fallback to standard CLAHE
         return apply_clahe(result, clip_limit=self.clip_limit, tile_grid_size=self.tile_grid_size)
+
+
+__all__ = [
+    "apply_clahe",
+    "adjust_gamma",
+    "auto_gamma",
+    "auto_contrast",
+    "CLAHEEnhancer",
+    "GammaCorrector",
+    "LightingEnhancer",
+]
