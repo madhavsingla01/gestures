@@ -13,7 +13,7 @@ def is_smile(
     threshold: float = 0.35,
 ) -> bool:
     """Return True if a smile expression is detected."""
-    if blendshapes is not None:
+    if blendshapes:
         smile_l = blendshapes.get("mouthSmileLeft", 0.0)
         smile_r = blendshapes.get("mouthSmileRight", 0.0)
         return float((smile_l + smile_r) / 2.0) >= threshold
@@ -35,7 +35,7 @@ def is_surprise(
     threshold: float = 0.35,
 ) -> bool:
     """Return True if a surprise expression (jaw dropped / wide mouth) is detected."""
-    if blendshapes is not None:
+    if blendshapes:
         return float(blendshapes.get("jawOpen", 0.0)) >= threshold
 
     mar = landmarks.mouth_aspect_ratio()
@@ -48,7 +48,7 @@ def is_sad(
     threshold: float = 0.25,
 ) -> bool:
     """Return True if a sad / frown expression is detected."""
-    if blendshapes is not None:
+    if blendshapes:
         frown_l = blendshapes.get("mouthFrownLeft", 0.0)
         frown_r = blendshapes.get("mouthFrownRight", 0.0)
         return float((frown_l + frown_r) / 2.0) >= threshold
@@ -63,7 +63,7 @@ def is_blink(
     threshold: float = 0.5,
 ) -> bool:
     """Return True if both eyes are closed / blinking."""
-    if blendshapes is not None:
+    if blendshapes:
         blink_l = blendshapes.get("eyeBlinkLeft", 0.0)
         blink_r = blendshapes.get("eyeBlinkRight", 0.0)
         return blink_l >= threshold and blink_r >= threshold
@@ -77,7 +77,7 @@ def is_wink_left(
     threshold: float = 0.45,
 ) -> bool:
     """Return True if subject's left eye is winked (closed while right is open)."""
-    if blendshapes is not None:
+    if blendshapes:
         blink_l = blendshapes.get("eyeBlinkLeft", 0.0)
         blink_r = blendshapes.get("eyeBlinkRight", 0.0)
         return blink_l >= threshold and blink_r < 0.25
@@ -93,7 +93,7 @@ def is_wink_right(
     threshold: float = 0.45,
 ) -> bool:
     """Return True if subject's right eye is winked (closed while left is open)."""
-    if blendshapes is not None:
+    if blendshapes:
         blink_l = blendshapes.get("eyeBlinkLeft", 0.0)
         blink_r = blendshapes.get("eyeBlinkRight", 0.0)
         return blink_r >= threshold and blink_l < 0.25
@@ -167,3 +167,15 @@ def classify_face_expression(
         return FaceExpression.NEUTRAL
 
     return FaceExpression.UNKNOWN
+
+
+__all__ = [
+    "classify_face_expression",
+    "is_smile",
+    "is_surprise",
+    "is_sad",
+    "is_blink",
+    "is_wink_left",
+    "is_wink_right",
+    "is_neutral",
+]

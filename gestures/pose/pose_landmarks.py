@@ -2,34 +2,21 @@
 
 from __future__ import annotations
 
-import math
-from typing import Sequence
+from collections.abc import Iterable
+
+from gestures.core.geometry import (
+    BaseLandmarks,
+    angle_3d,
+    extract_landmarks as _extract_landmarks,
+)
 from gestures.core.types import Landmark
 
 
-def _calculate_angle(a: Landmark, b: Landmark, c: Landmark) -> float:
-    """Calculates angle (in degrees) at joint 'b' between segments b->a and b->c."""
-    ba_x, ba_y, ba_z = a.x - b.x, a.y - b.y, a.z - b.z
-    bc_x, bc_y, bc_z = c.x - b.x, c.y - b.y, c.z - b.z
-    dot = ba_x * bc_x + ba_y * bc_y + ba_z * bc_z
-    mag_ba = math.sqrt(ba_x * ba_x + ba_y * ba_y + ba_z * ba_z)
-    mag_bc = math.sqrt(bc_x * bc_x + bc_y * bc_y + bc_z * bc_z)
-    if mag_ba * mag_bc < 1e-6:
-        return 0.0
-    cosine = max(-1.0, min(1.0, dot / (mag_ba * mag_bc)))
-    return math.degrees(math.acos(cosine))
-
-
-class PoseLandmarks(list[Landmark]):
+class PoseLandmarks(BaseLandmarks):
     """A list of 33 3D body landmarks with semantic property accessors and geometric helpers.
 
     Matches MediaPipe PoseLandmarker topology (0 to 32).
     """
-
-    def _get_landmark(self, index: int) -> Landmark:
-        if 0 <= index < len(self):
-            return self[index]
-        return Landmark(0.0, 0.0, 0.0)
 
     # ── Head & Face ─────────────────────────────────────────────
     @property
@@ -137,35 +124,35 @@ class PoseLandmarks(list[Landmark]):
     # ── Geometric angles ────────────────────────────────────────
     def left_elbow_angle(self) -> float:
         """Angle at left elbow in degrees (straight arm ~180, bent arm ~90)."""
-        return _calculate_angle(self.left_shoulder, self.left_elbow, self.left_wrist)
+        return angle_3d(self.left_shoulder, self.left_elbow, self.left_wrist)
 
     def right_elbow_angle(self) -> float:
         """Angle at right elbow in degrees (straight arm ~180, bent arm ~90)."""
-        return _calculate_angle(self.right_shoulder, self.right_elbow, self.right_wrist)
+        return angle_3d(self.right_shoulder, self.right_elbow, self.right_wrist)
 
     def left_knee_angle(self) -> float:
         """Angle at left knee in degrees (standing ~180, deep squat <90)."""
-        return _calculate_angle(self.left_hip, self.left_knee, self.left_ankle)
+        return angle_3d(self.left_hip, self.left_knee, self.left_ankle)
 
     def right_knee_angle(self) -> float:
         """Angle at right knee in degrees (standing ~180, deep squat <90)."""
-        return _calculate_angle(self.right_hip, self.right_knee, self.right_ankle)
+        return angle_3d(self.right_hip, self.right_knee, self.right_ankle)
 
     def left_shoulder_angle(self) -> float:
         """Angle between left hip, shoulder, and elbow in degrees."""
-        return _calculate_angle(self.left_hip, self.left_shoulder, self.left_elbow)
+        return angle_3d(self.left_hip, self.left_shoulder, self.left_elbow)
 
     def right_shoulder_angle(self) -> float:
         """Angle between right hip, shoulder, and elbow in degrees."""
-        return _calculate_angle(self.right_hip, self.right_shoulder, self.right_elbow)
+        return angle_3d(self.right_hip, self.right_shoulder, self.right_elbow)
 
     def left_hip_angle(self) -> float:
         """Angle between left shoulder, hip, and knee in degrees."""
-        return _calculate_angle(self.left_shoulder, self.left_hip, self.left_knee)
+        return angle_3d(self.left_shoulder, self.left_hip, self.left_knee)
 
     def right_hip_angle(self) -> float:
         """Angle between right shoulder, hip, and knee in degrees."""
-        return _calculate_angle(self.right_shoulder, self.right_hip, self.right_knee)
+        return angle_3d(self.right_shoulder, self.right_hip, self.right_knee)
 
     # ── Biometric and posture metrics ──────────────────────────
     def shoulder_width(self) -> float:
@@ -193,6 +180,9 @@ class PoseLandmarks(list[Landmark]):
         return left_arm_horizontal and right_arm_horizontal and self.left_elbow_angle() > 140 and self.right_elbow_angle() > 140
 
 
-def extract_landmarks(landmarks: Sequence[Landmark]) -> list[tuple[float, float, float]]:
+def extract_landmarks(landmarks: Iterable[Landmark]) -> list[tuple[float, float, float]]:
     """Converts a sequence of Landmarks into a lightweight list of (x, y, z) tuples."""
-    return [(p.x, p.y, p.z) for p in landmarks]
+    return _extract_landmarks(landmarks)
+
+
+__all__ = ["PoseLandmarks", "extract_landmarks"]

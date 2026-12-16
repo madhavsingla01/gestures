@@ -2,22 +2,19 @@
 
 from __future__ import annotations
 
-import math
-from typing import Sequence
+from collections.abc import Iterable
+
+from gestures.core.geometry import BaseLandmarks, extract_landmarks as _extract_landmarks
 from gestures.core.types import Landmark
+from gestures.face.face_utils import calculate_ear, calculate_mar
 
 
-class FaceLandmarks(list[Landmark]):
+class FaceLandmarks(BaseLandmarks):
     """A list of 468 or 478 3D landmarks for a single face with semantic property accessors.
 
     Provides ergonomic property access for key facial anchor points (nose, eyes, lips,
     brows, chin, and cheeks) as well as geometric ratio methods (EAR, MAR).
     """
-
-    def _get_landmark(self, index: int) -> Landmark:
-        if 0 <= index < len(self):
-            return self[index]
-        return Landmark(0.0, 0.0, 0.0)
 
     # ── Nose ─────────────────────────────────────────────────────────────
     @property
@@ -192,19 +189,21 @@ class FaceLandmarks(list[Landmark]):
     # ── Geometry and Metric Methods ──────────────────────────────────────
     def left_eye_aspect_ratio(self) -> float:
         """Compute Eye Aspect Ratio (EAR) for subject's left eye."""
-        vertical = self.left_eye_top.distance_to(self.left_eye_bottom)
-        horizontal = self.left_eye_inner.distance_to(self.left_eye_outer)
-        if horizontal < 1e-6:
-            return 0.0
-        return float(vertical / horizontal)
+        return calculate_ear(
+            self.left_eye_top,
+            self.left_eye_bottom,
+            self.left_eye_inner,
+            self.left_eye_outer,
+        )
 
     def right_eye_aspect_ratio(self) -> float:
         """Compute Eye Aspect Ratio (EAR) for subject's right eye."""
-        vertical = self.right_eye_top.distance_to(self.right_eye_bottom)
-        horizontal = self.right_eye_inner.distance_to(self.right_eye_outer)
-        if horizontal < 1e-6:
-            return 0.0
-        return float(vertical / horizontal)
+        return calculate_ear(
+            self.right_eye_top,
+            self.right_eye_bottom,
+            self.right_eye_inner,
+            self.right_eye_outer,
+        )
 
     def eye_aspect_ratio(self) -> float:
         """Average EAR across both eyes."""
@@ -212,11 +211,12 @@ class FaceLandmarks(list[Landmark]):
 
     def mouth_aspect_ratio(self) -> float:
         """Compute Mouth Aspect Ratio (MAR): inner vertical lip separation / mouth width."""
-        vertical = self.upper_lip_inner.distance_to(self.lower_lip_inner)
-        horizontal = self.mouth_left.distance_to(self.mouth_right)
-        if horizontal < 1e-6:
-            return 0.0
-        return float(vertical / horizontal)
+        return calculate_mar(
+            self.upper_lip_inner,
+            self.lower_lip_inner,
+            self.mouth_left,
+            self.mouth_right,
+        )
 
     def mouth_width(self) -> float:
         """Normalized horizontal distance between mouth corners."""
@@ -231,6 +231,9 @@ class FaceLandmarks(list[Landmark]):
         return float(self.forehead.distance_to(self.chin))
 
 
-def extract_landmarks(face_landmarks: Sequence[Landmark]) -> list[tuple[float, float, float]]:
+def extract_landmarks(face_landmarks: Iterable[Landmark]) -> list[tuple[float, float, float]]:
     """Extract a list of (x, y, z) coordinate tuples from face landmarks."""
-    return [(point.x, point.y, point.z) for point in face_landmarks]
+    return _extract_landmarks(face_landmarks)
+
+
+__all__ = ["FaceLandmarks", "extract_landmarks"]

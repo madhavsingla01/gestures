@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import cv2
 import mediapipe as mp
 
-from gestures.core.exceptions import ModelLoadError
+from gestures.models.mediapipe_detector import MediaPipeLandmarkerDetector
 
 
-class MediaPipePoseDetector:
+class MediaPipePoseDetector(MediaPipeLandmarkerDetector):
     """Load and run a MediaPipe PoseLandmarker from a local task asset."""
 
     def __init__(
@@ -22,31 +21,21 @@ class MediaPipePoseDetector:
         min_presence_confidence: float = 0.5,
         min_tracking_confidence: float = 0.5,
     ) -> None:
-        path = Path(model_path)
-        if not path.is_file():
-            raise ModelLoadError(model_path=str(path), reason="Pose task file not found")
-
         vision = mp.tasks.vision
-        options = vision.PoseLandmarkerOptions(
-            base_options=mp.tasks.BaseOptions(model_asset_path=str(path)),
-            running_mode=vision.RunningMode.IMAGE,
-            num_poses=num_poses,
-            min_pose_detection_confidence=min_detection_confidence,
-            min_pose_presence_confidence=min_presence_confidence,
-            min_tracking_confidence=min_tracking_confidence,
+        super().__init__(
+            model_path,
+            landmarker_cls=vision.PoseLandmarker,
+            options_factory=lambda base_options, running_mode: vision.PoseLandmarkerOptions(
+                base_options=base_options,
+                running_mode=running_mode,
+                num_poses=num_poses,
+                min_pose_detection_confidence=min_detection_confidence,
+                min_pose_presence_confidence=min_presence_confidence,
+                min_tracking_confidence=min_tracking_confidence,
+            ),
+            missing_reason="Pose task file not found",
         )
-        try:
-            self.detector = vision.PoseLandmarker.create_from_options(options)
-        except Exception as error:
-            raise ModelLoadError(model_path=str(path), reason=str(error)) from error
 
-    def detect(self, image, mp_image=None):
-        """Run detection on an OpenCV BGR image or pre-converted MediaPipe Image."""
-        if mp_image is not None:
-            return self.detector.detect(mp_image)
-        if isinstance(image, mp.Image):
-            return self.detector.detect(image)
 
-        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-        return self.detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
+__all__ = ["MediaPipePoseDetector"]
 

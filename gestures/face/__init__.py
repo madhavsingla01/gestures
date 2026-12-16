@@ -1,6 +1,5 @@
 """Face detection, landmark mesh, and expression recognition."""
 
-from gestures.face.face_detector import MediaPipeFaceDetector
 from gestures.face.face_gestures import (
     classify_face_expression,
     is_blink,
@@ -24,7 +23,6 @@ from gestures.face.face_utils import (
 __all__ = [
     # Model
     "FaceModel",
-    "MediaPipeFaceDetector",
     # Landmarks
     "FaceLandmarks",
     "extract_landmarks",

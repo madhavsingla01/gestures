@@ -2,24 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 import math
-from typing import Sequence
+
+from gestures.core.geometry import calculate_bbox as _calculate_bbox
 from gestures.core.types import BBox, Landmark
 
 
-def calculate_bbox(landmarks: Sequence[Landmark]) -> BBox:
+def calculate_bbox(landmarks: Iterable[Landmark]) -> BBox:
     """Return the normalized axis-aligned bounding box enclosing the face landmarks."""
-    if not landmarks:
-        return BBox(0.0, 0.0, 0.0, 0.0)
-
-    xs = [point.x for point in landmarks]
-    ys = [point.y for point in landmarks]
-    return BBox(
-        x_min=float(min(xs)),
-        y_min=float(min(ys)),
-        x_max=float(max(xs)),
-        y_max=float(max(ys)),
-    )
+    return _calculate_bbox(landmarks)
 
 
 def calculate_face_center(landmarks: Sequence[Landmark]) -> tuple[float, float, float]:
@@ -34,6 +26,15 @@ def calculate_face_center(landmarks: Sequence[Landmark]) -> tuple[float, float, 
     )
 
 
+def _aspect_ratio(p1: Landmark, p2: Landmark, q1: Landmark, q2: Landmark) -> float:
+    """Compute vertical-over-horizontal landmark distance ratio."""
+    vert = p1.distance_to(p2)
+    horiz = q1.distance_to(q2)
+    if horiz < 1e-6:
+        return 0.0
+    return float(vert / horiz)
+
+
 def calculate_ear(
     top: Landmark,
     bottom: Landmark,
@@ -41,11 +42,7 @@ def calculate_ear(
     outer: Landmark,
 ) -> float:
     """Compute Eye Aspect Ratio (EAR) given four corner/eyelid landmarks."""
-    vert = top.distance_to(bottom)
-    horiz = inner.distance_to(outer)
-    if horiz < 1e-6:
-        return 0.0
-    return float(vert / horiz)
+    return _aspect_ratio(top, bottom, inner, outer)
 
 
 def calculate_mar(
@@ -55,11 +52,7 @@ def calculate_mar(
     right: Landmark,
 ) -> float:
     """Compute Mouth Aspect Ratio (MAR) given lip and corner landmarks."""
-    vert = upper.distance_to(lower)
-    horiz = left.distance_to(right)
-    if horiz < 1e-6:
-        return 0.0
-    return float(vert / horiz)
+    return _aspect_ratio(upper, lower, left, right)
 
 
 def estimate_head_pose(landmarks: Sequence[Landmark]) -> dict[str, float]:
@@ -99,3 +92,12 @@ def estimate_head_pose(landmarks: Sequence[Landmark]) -> dict[str, float]:
     roll = float(math.degrees(math.atan2(dy, dx))) if abs(dx) > 1e-6 else 0.0
 
     return {"yaw": yaw, "pitch": pitch, "roll": roll}
+
+
+__all__ = [
+    "calculate_bbox",
+    "calculate_ear",
+    "calculate_mar",
+    "calculate_face_center",
+    "estimate_head_pose",
+]

@@ -2,32 +2,41 @@
 
 from __future__ import annotations
 
-import time
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Sequence, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 from gestures.core.base_model import BaseVisionModel
-from gestures.core.capabilities import BBoxCapability, DrawingCapability, LandmarkCapability
+from gestures.core.capabilities import (
+    ActionCapability,
+    BBoxCapability,
+    DrawingCapability,
+    LandmarkCapability,
+)
 from gestures.core.enums import PoseAction
-from gestures.core.events import EventManager, GestureEvent, GestureState
+from gestures.core.events import EventManager, GestureEventTracker
+from gestures.core.exceptions import ModelLoadError
+from gestures.core.logger import get_logger
 from gestures.core.result import VisionResult
 from gestures.core.tracker import Tracker
 from gestures.core.types import Landmark
+from gestures.drawing.common import invoke_renderer
 from gestures.drawing.pose_drawer import draw_pose_results
 from gestures.pose.pose_detector import MediaPipePoseDetector
 from gestures.pose.pose_gestures import classify_pose_action
-from gestures.pose.pose_landmarks import PoseLandmarks
+from gestures.pose.pose_landmarks import PoseLandmarks, extract_landmarks
 from gestures.pose.pose_utils import calculate_bbox
 
 if TYPE_CHECKING:
     import numpy as np
+    from gestures.core.protocols import (
+        DetectorProtocol,
+        EventBusProtocol,
+        RendererProtocol,
+        TrackerProtocol,
+    )
 
-
-class ActionCapability:
-    """Capability mixin for pose action and posture recognition."""
-
-    def get_action(self, result: VisionResult) -> list[PoseAction]:
-        raise NotImplementedError
+logger = get_logger(__name__)
 
 
 class PoseModel(BaseVisionModel, LandmarkCapability, BBoxCapability, ActionCapability, DrawingCapability):
@@ -42,6 +51,7 @@ class PoseModel(BaseVisionModel, LandmarkCapability, BBoxCapability, ActionCapab
     supports_landmarks = True
     supports_tracking = True
     supports_gestures = True
+    supports_temporal = False
     supports_multi_object = True
     supports_annotation = True
 
@@ -51,42 +61,84 @@ class PoseModel(BaseVisionModel, LandmarkCapability, BBoxCapability, ActionCapab
         model_path: str | Path | None = None,
         enabled_actions: Sequence[PoseAction] | None = None,
         drawing_style: Any = None,
+        *,
+        detector: DetectorProtocol | None = None,
+        tracker: TrackerProtocol | None = None,
+        events: EventBusProtocol | None = None,
+        renderer: RendererProtocol | Callable[..., np.ndarray] | None = None,
+        event_tracker: GestureEventTracker | None = None,
         **kwargs: Any,
     ) -> None:
         if model_path is None:
             from gestures.models import get_model_loader
             model_path = get_model_loader().resolve("pose")
+        self._injected_detector = detector
         super().__init__(model_path=model_path, config=config, **kwargs)
         self.enabled_actions = list(enabled_actions) if enabled_actions is not None else None
         self.drawing_style = drawing_style
-        self.events = EventManager()
+        self.renderer = renderer
+        self.events = events if events is not None else EventManager()
         self._active_actions: dict[int, str] = {}  # track_id -> action_name
-        self.tracker = Tracker(max_distance=0.4, max_disappeared=15) if self.config.tracking else None
+        self._custom_event_tracker = event_tracker is not None
+        self._event_tracker = (
+            event_tracker
+            if event_tracker is not None
+            else GestureEventTracker(
+                self.events,
+                active_states=self._active_actions,
+                ignore_unknown=False,
+                emit_started_on_change=True,
+            )
+        )
+        self.tracker = (
+            tracker
+            if tracker is not None
+            else (Tracker(max_distance=0.4, max_disappeared=15) if getattr(self.config, "tracking", False) else None)
+        )
 
     def load_model(self) -> None:
-        self.detector = MediaPipePoseDetector(
-            self.model_path,
-            num_poses=self.kwargs.get("num_poses", self.config.max_objects),
-            min_detection_confidence=self.kwargs.get("min_detection_confidence", self.config.confidence),
-            min_presence_confidence=self.kwargs.get("min_presence_confidence", 0.5),
-            min_tracking_confidence=self.kwargs.get("min_tracking_confidence", 0.5),
-        )
+        if getattr(self, "_injected_detector", None) is not None:
+            self.detector = self._injected_detector
+            return
+        model_path = getattr(self, "model_path", None)
+        if model_path is None:
+            raise ModelLoadError(model_path="", reason="Pose model_path is required when no detector is injected.")
+        config = getattr(self, "config", None)
+        kwargs = getattr(self, "kwargs", {})
+        logger.info(f"Loading PoseModel from {model_path}")
+        try:
+            self.detector = MediaPipePoseDetector(
+                model_path,
+                num_poses=kwargs.get("num_poses", getattr(config, "max_objects", 1)),
+                min_detection_confidence=kwargs.get("min_detection_confidence", getattr(config, "confidence", 0.5)),
+                min_presence_confidence=kwargs.get("min_presence_confidence", 0.5),
+                min_tracking_confidence=kwargs.get("min_tracking_confidence", 0.5),
+            )
+            logger.debug("PoseModel loaded successfully.")
+        except ModelLoadError:
+            raise
+        except Exception as error:
+            logger.error(f"Failed to load PoseModel: {error}")
+            raise ModelLoadError(model_path=str(model_path), reason=str(error)) from error
 
     def detect(self, image, mp_image: Any = None) -> VisionResult:
         result = VisionResult()
+        detector = getattr(self, "detector", None)
+        if detector is None:
+            return result
         if mp_image is not None:
             try:
-                raw_result = self.detector.detect(image, mp_image=mp_image)
+                raw_result = detector.detect(image, mp_image=mp_image)
             except TypeError:
-                raw_result = self.detector.detect(image)
+                raw_result = detector.detect(image)
         else:
-            raw_result = self.detector.detect(image)
+            raw_result = detector.detect(image)
 
+        tracker = getattr(self, "tracker", None)
 
         if not raw_result.pose_landmarks:
-            if self.tracker is not None:
-                self.tracker.update([])
-            self._cleanup_actions(set())
+            if tracker is not None:
+                tracker.update([])
             return result
 
         result.detected = True
@@ -94,20 +146,26 @@ class PoseModel(BaseVisionModel, LandmarkCapability, BBoxCapability, ActionCapab
             PoseLandmarks(Landmark(point.x, point.y, point.z) for point in pose)
             for pose in raw_result.pose_landmarks
         ]
-        if self.tracker is not None:
+        if tracker is not None:
             centroids = [
                 (
-                    sum(point.x for point in pose) / len(pose),
-                    sum(point.y for point in pose) / len(pose),
-                    sum(point.z for point in pose) / len(pose),
+                    (
+                        sum(point.x for point in pose) / len(pose),
+                        sum(point.y for point in pose) / len(pose),
+                        sum(point.z for point in pose) / len(pose),
+                    )
+                    if pose
+                    else (0.0, 0.0, 0.0)
                 )
                 for pose in result.landmarks
             ]
-            result.track_ids = self.tracker.update(centroids)
+            result.track_ids = tracker.update(centroids)
         return result
 
-    def get_landmarks(self, result: VisionResult) -> list[PoseLandmarks] | None:
-        return result.landmarks
+    def get_landmarks(self, result: VisionResult) -> list[list[tuple[float, float, float]]] | None:
+        if not result.detected or not result.landmarks:
+            return None
+        return [extract_landmarks(pose) for pose in result.landmarks]
 
     def get_bbox(self, result: VisionResult):
         if not result.detected or not result.landmarks:
@@ -122,6 +180,7 @@ class PoseModel(BaseVisionModel, LandmarkCapability, BBoxCapability, ActionCapab
 
         active_track_ids: set[int] = set()
         actions: list[PoseAction] = []
+        event_tracker = self._get_event_tracker()
 
         for index, pose_landmarks in enumerate(result.landmarks):
             track_id = (
@@ -131,54 +190,21 @@ class PoseModel(BaseVisionModel, LandmarkCapability, BBoxCapability, ActionCapab
             )
             active_track_ids.add(track_id)
 
-            action = classify_pose_action(pose_landmarks, enabled_actions=self.enabled_actions)
+            action = classify_pose_action(
+                pose_landmarks,
+                enabled_actions=getattr(self, "enabled_actions", None),
+            )
             actions.append(action)
 
-            # Fire events through EventManager
             action_name = action.name
-            prev_action = self._active_actions.get(track_id)
-
-            if prev_action is None:
-                self._active_actions[track_id] = action_name
-                self.events.emit(
-                    GestureEvent(
-                        gesture_name=action_name,
-                        state=GestureState.STARTED,
-                        track_id=track_id,
-                        timestamp=time.time(),
-                        data={"action": action},
-                    )
-                )
-            elif prev_action != action_name:
-                self.events.emit(
-                    GestureEvent(
-                        gesture_name=prev_action,
-                        state=GestureState.CHANGED,
-                        track_id=track_id,
-                        timestamp=time.time(),
-                        data={"action": action, "previous": prev_action},
-                    )
-                )
-                self.events.emit(
-                    GestureEvent(
-                        gesture_name=action_name,
-                        state=GestureState.STARTED,
-                        track_id=track_id,
-                        timestamp=time.time(),
-                        data={"action": action, "previous": prev_action},
-                    )
-                )
-                self._active_actions[track_id] = action_name
+            prev_action = event_tracker.active_states.get(track_id)
+            if prev_action is not None and prev_action != action_name:
+                data = {"action": action, "previous": prev_action}
+                change_data = {"action": action, "previous": prev_action}
             else:
-                self.events.emit(
-                    GestureEvent(
-                        gesture_name=action_name,
-                        state=GestureState.ACTIVE,
-                        track_id=track_id,
-                        timestamp=time.time(),
-                        data={"action": action},
-                    )
-                )
+                data = {"action": action}
+                change_data = None
+            event_tracker.update(track_id, action_name, data=data, change_data=change_data)
 
         self._cleanup_actions(active_track_ids)
         return actions
@@ -187,19 +213,47 @@ class PoseModel(BaseVisionModel, LandmarkCapability, BBoxCapability, ActionCapab
     def get_gesture(self, result: VisionResult) -> list[PoseAction]:
         return self.get_action(result)
 
+    def _get_event_tracker(self) -> GestureEventTracker:
+        events = getattr(self, "events", None)
+        if events is None:
+            events = EventManager()
+            self.events = events
+        active_actions = getattr(self, "_active_actions", None)
+        if active_actions is None:
+            active_actions = {}
+            self._active_actions = active_actions
+        tracker = getattr(self, "_event_tracker", None)
+        if tracker is None:
+            tracker = GestureEventTracker(
+                events,
+                active_states=active_actions,
+                ignore_unknown=False,
+                emit_started_on_change=True,
+            )
+            self._event_tracker = tracker
+        elif not getattr(self, "_custom_event_tracker", False):
+            tracker.events = events
+            tracker.active_states = active_actions
+        return tracker
+
     def _cleanup_actions(self, active_track_ids: set[int]) -> None:
         """Emit ENDED events for tracked bodies that disappeared."""
-        disappeared = set(self._active_actions.keys()) - active_track_ids
-        for track_id in disappeared:
-            action_name = self._active_actions.pop(track_id)
-            self.events.emit(
-                GestureEvent(
-                    gesture_name=action_name,
-                    state=GestureState.ENDED,
-                    track_id=track_id,
-                    timestamp=time.time(),
-                )
-            )
+        self._get_event_tracker().cleanup(active_track_ids)
+
+    def _on_close(self) -> None:
+        tracker = getattr(self, "_event_tracker", None)
+        clear_fn = getattr(tracker, "clear", None)
+        if callable(clear_fn):
+            clear_fn()
 
     def draw(self, image: np.ndarray, result: VisionResult, copy: bool = True) -> np.ndarray:
-        return draw_pose_results(image, result, self.config, copy=copy)
+        config = getattr(self, "config", None)
+        if config is None:
+            from gestures.core.config import VisionConfig
+            config = VisionConfig()
+        style = getattr(self, "drawing_style", None)
+        renderer = getattr(self, "renderer", None) or draw_pose_results
+        return invoke_renderer(renderer, image, result, config, style=style, copy=copy)
+
+
+__all__ = ["PoseModel"]

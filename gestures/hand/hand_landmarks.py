@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Iterable
+
+from gestures.core.geometry import BaseLandmarks, extract_landmarks as _extract_landmarks
 from gestures.core.types import Landmark
 
-class HandLandmarks(list[Landmark]):
+
+class HandLandmarks(BaseLandmarks):
     """A list of 21 3D landmarks for a single hand with convenient property accessors."""
     
     @property
@@ -71,8 +74,11 @@ class HandLandmarks(list[Landmark]):
     @property
     def pinky_tip(self) -> Landmark: return self[20]
 
-def extract_landmarks(hand_landmarks: list[Landmark]) -> list[tuple[float, float, float]]:
+def extract_landmarks(hand_landmarks: Iterable[Landmark]) -> list[tuple[float, float, float]]:
     """
     Extracts a list of (x,y,z) tuples from a single hand's landmarks.
     """
-    return [(point.x, point.y, point.z) for point in hand_landmarks]
+    return _extract_landmarks(hand_landmarks)
+
+
+__all__ = ["HandLandmarks", "extract_landmarks"]

@@ -7,12 +7,10 @@ from gestures.core.enums import PoseAction
 from gestures.pose.pose_landmarks import PoseLandmarks
 
 
-def is_hands_up(landmarks: PoseLandmarks) -> bool:
+def is_hands_up(landmarks: PoseLandmarks | Sequence) -> bool:
     """Return True if both hands are raised above shoulders."""
-    return (
-        landmarks.left_wrist.y < landmarks.left_shoulder.y
-        and landmarks.right_wrist.y < landmarks.right_shoulder.y
-    )
+    pose = landmarks if isinstance(landmarks, PoseLandmarks) else PoseLandmarks(landmarks)
+    return pose.is_arms_up()
 
 
 def is_t_pose(landmarks: PoseLandmarks, tolerance: float = 0.12) -> bool:
@@ -124,3 +122,16 @@ def classify_pose_action(
         return PoseAction.STANDING
 
     return PoseAction.UNKNOWN
+
+
+__all__ = [
+    "classify_pose_action",
+    "is_hands_up",
+    "is_t_pose",
+    "is_left_arm_up",
+    "is_right_arm_up",
+    "is_arms_crossed",
+    "is_squat",
+    "is_sitting",
+    "is_standing",
+]
