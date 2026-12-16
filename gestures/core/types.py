@@ -44,3 +44,6 @@ class BBox:
     y_min: float
     x_max: float
     y_max: float
+
+
+__all__ = ["Landmark", "BBox"]

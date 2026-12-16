@@ -48,3 +48,18 @@ class PoseAction(Enum):
     RIGHT_ARM_UP = auto()
     TREE_POSE = auto()
     WARRIOR_POSE = auto()
+
+
+class BackendType(str, Enum):
+    """Supported and extensible inference backend identifiers."""
+
+    MEDIAPIPE = "mediapipe"
+    CUSTOM = "custom"
+    ONNX = "onnx"
+    PYTORCH = "pytorch"
+    TFLITE = "tflite"
+    OPENVINO = "openvino"
+    REMOTE = "remote"
+
+
+__all__ = ["HandGesture", "FaceExpression", "PoseAction", "BackendType"]

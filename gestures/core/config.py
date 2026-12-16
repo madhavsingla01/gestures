@@ -25,6 +25,7 @@ class VisionConfig:
         auto_gamma: Whether to automatically normalize average scene luminance.
         denoise_method: Filtering method for noise reduction ('bilateral', 'gaussian', 'median').
         draw_on_enhanced: Whether to render visualizations onto the enhanced image rather than the raw camera frame.
+        backend: Optional default inference backend identifier (e.g., ``"mediapipe"`` or ``"custom"``).
     """
 
     landmark: bool = False
@@ -42,3 +43,7 @@ class VisionConfig:
     auto_gamma: bool = False
     denoise_method: str = "bilateral"
     draw_on_enhanced: bool = False
+    backend: str | None = None
+
+
+__all__ = ["VisionConfig"]

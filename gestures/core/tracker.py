@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import math
-from typing import Dict, List, Tuple
+from collections.abc import Sequence
+from typing import Dict, Tuple
 
 
 class Tracker:
@@ -32,7 +33,7 @@ class Tracker:
         # ID -> consecutive frames unseen
         self.disappeared: Dict[int, int] = {} 
 
-    def update(self, current_centroids: List[Tuple[float, float, float]]) -> List[int]:
+    def update(self, current_centroids: Sequence[tuple[float, float, float]]) -> list[int]:
         """
         Takes a list of new centroids and returns their assigned track_ids.
         
@@ -108,3 +109,12 @@ class Tracker:
                     del self.disappeared[obj_id]
 
         return assigned_ids
+
+    def reset(self) -> None:
+        """Clear all tracked objects and reset ID assignment."""
+        self.objects.clear()
+        self.disappeared.clear()
+        self.next_id = 1
+
+
+__all__ = ["Tracker"]

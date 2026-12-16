@@ -33,12 +33,17 @@ class FrameBuffer:
             classify_sequence(buffer.last(15))
     """
     
-    def __init__(self, max_size: int = 60):
+    def __init__(self, max_size: int = 60) -> None:
         """
         Args:
             max_size: Maximum number of frames to keep. Old frames are 
                       automatically dropped when the buffer is full.
+
+        Raises:
+            ValueError: If ``max_size`` is less than 1.
         """
+        if max_size < 1:
+            raise ValueError("max_size must be at least 1.")
         self.max_size = max_size
         self._buffer: deque[Frame] = deque(maxlen=max_size)
     
@@ -101,3 +106,6 @@ class FrameBuffer:
     
     def __repr__(self) -> str:
         return f"FrameBuffer({len(self._buffer)}/{self.max_size} frames, {self.duration:.2f}s)"
+
+
+__all__ = ["FrameBuffer"]

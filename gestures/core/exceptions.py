@@ -53,3 +53,43 @@ class CameraError(GesturesError):
             "   4. Try forcing the DirectShow backend by passing camera_id=cv2.CAP_DSHOW."
         )
         super().__init__(message, solution)
+
+
+class BackendError(GesturesError):
+    """Raised when an inference backend fails to initialize, resolve, or execute."""
+
+    def __init__(self, message: str, solution: str | None = None) -> None:
+        super().__init__(message, solution)
+
+
+class UnsupportedBackendError(BackendError):
+    """Raised when selecting an unknown or unimplemented inference backend."""
+
+    def __init__(
+        self,
+        backend: str,
+        *,
+        reason: str | None = None,
+        available_backends: tuple[str, ...] | list[str] | None = None,
+        solution: str | None = None,
+    ) -> None:
+        available_text = ", ".join(available_backends) if available_backends else "none"
+        detail = reason or f"Backend '{backend}' is not implemented or registered."
+        message = f"Unsupported inference backend '{backend}': {detail}"
+        default_solution = (
+            f"1. Use an implemented backend (registered backends: {available_text}).\n"
+            f"   2. Register a backend adapter with backend_registry.register('{backend}', factory, overwrite=True).\n"
+            "   3. For user-defined Python models, use backend='custom' or CustomModel."
+        )
+        super().__init__(message, solution or default_solution)
+        self.backend = backend
+
+
+__all__ = [
+    "GesturesError",
+    "ModelLoadError",
+    "DetectionError",
+    "CameraError",
+    "BackendError",
+    "UnsupportedBackendError",
+]

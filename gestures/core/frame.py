@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from typing import Any
 import numpy as np
 
+from gestures.core.processors import EnhancerFactory, get_enhancer_factory
+
 
 @dataclass
 class Frame:
@@ -87,12 +89,19 @@ class Frame:
         self,
         lighting: bool = True,
         denoise: bool = True,
+        *,
+        enhancer_factory: EnhancerFactory | None = None,
         **kwargs: Any,
     ) -> Frame:
         """Return a new Frame with lighting correction and noise reduction applied."""
-        from gestures.preprocessing.enhancer import ImageEnhancer
+        factory = enhancer_factory if enhancer_factory is not None else get_enhancer_factory()
+        if factory is None:
+            raise RuntimeError(
+                "No default enhancer factory is registered. Import 'gestures.preprocessing', "
+                "pass 'enhancer_factory=...', or call register_enhancer_factory(...)."
+            )
 
-        enhancer = ImageEnhancer(lighting=lighting, denoise=denoise, **kwargs)
+        enhancer = factory(lighting=lighting, denoise=denoise, **kwargs)
         enhanced_image = enhancer.process(self.image)
         return Frame(
             image=enhanced_image,
@@ -103,3 +112,6 @@ class Frame:
             fps=self.fps,
             source=self.source,
         )
+
+
+__all__ = ["Frame"]

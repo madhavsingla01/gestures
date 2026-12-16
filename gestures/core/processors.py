@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Protocol, TypeVar, runtime_checkable
+from typing import TYPE_CHECKING, Any, Callable, Protocol, TypeVar, runtime_checkable
+
+if TYPE_CHECKING:
+    from gestures.core.protocols import EnhancerProtocol
 
 
-InputT = TypeVar("InputT")
-OutputT = TypeVar("OutputT")
+InputT = TypeVar("InputT", contravariant=True)
+OutputT = TypeVar("OutputT", covariant=True)
 
 
 @runtime_checkable
@@ -64,26 +67,22 @@ def apply_processors(value: Any, processors: tuple[Processor[Any, Any] | Callabl
     return value
 
 
-# Re-exports of built-in image enhancement preprocessors
-from gestures.preprocessing.lighting import (
-    CLAHEEnhancer,
-    GammaCorrector,
-    LightingEnhancer,
-    adjust_gamma,
-    apply_clahe,
-    auto_contrast,
-    auto_gamma,
-)
-from gestures.preprocessing.noise import (
-    NoiseReducer,
-    reduce_noise_bilateral,
-    reduce_noise_gaussian,
-    reduce_noise_median,
-)
-from gestures.preprocessing.enhancer import (
-    ImageEnhancer,
-    LightingAndNoiseReducer,
-)
+EnhancerFactory = Callable[..., "EnhancerProtocol"]
+_default_enhancer_factory: EnhancerFactory | None = None
+
+
+def register_enhancer_factory(factory: EnhancerFactory | None) -> None:
+    """Register (or clear with ``None``) the default image enhancer factory."""
+    global _default_enhancer_factory
+    if factory is not None and not callable(factory):
+        raise TypeError("Enhancer factory must be callable or None.")
+    _default_enhancer_factory = factory
+
+
+def get_enhancer_factory() -> EnhancerFactory | None:
+    """Return the registered default image enhancer factory, if any."""
+    return _default_enhancer_factory
+
 
 __all__ = [
     "Processor",
@@ -92,20 +91,7 @@ __all__ = [
     "CallablePreprocessor",
     "CallablePostprocessor",
     "apply_processors",
-    # Lighting
-    "apply_clahe",
-    "adjust_gamma",
-    "auto_gamma",
-    "auto_contrast",
-    "CLAHEEnhancer",
-    "GammaCorrector",
-    "LightingEnhancer",
-    # Noise
-    "reduce_noise_bilateral",
-    "reduce_noise_gaussian",
-    "reduce_noise_median",
-    "NoiseReducer",
-    # Combined
-    "ImageEnhancer",
-    "LightingAndNoiseReducer",
+    "EnhancerFactory",
+    "register_enhancer_factory",
+    "get_enhancer_factory",
 ]
