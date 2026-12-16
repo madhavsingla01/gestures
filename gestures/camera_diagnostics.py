@@ -4,20 +4,12 @@ from __future__ import annotations
 
 import cv2
 
+from gestures.input.multi import scan_cameras as _scan_cameras
+
 
 def scan_cameras(max_index: int = 10) -> list[int]:
     """Return camera indices that open and produce at least one frame."""
-    available: list[int] = []
-    for index in range(max_index):
-        capture = cv2.VideoCapture(index)
-        try:
-            if capture.isOpened():
-                success, _ = capture.read()
-                if success:
-                    available.append(index)
-        finally:
-            capture.release()
-    return available
+    return _scan_cameras(max_index, cv2_module=cv2)
 
 
 def preview_camera(camera_id: int) -> None:
