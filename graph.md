@@ -7,13 +7,13 @@ every optional component runs in every configuration.
 
 ```mermaid
 flowchart TD
-    Source[Camera, Video, Image, or caller] --> Frame[Frame or NumPy image]
-    Frame --> Vision[Vision facade or VisionPipeline]
-    Vision --> Buffer[FrameBuffer]
-    Vision --> Optional[Optional configured preprocessors]
-    Optional --> Models[One or more vision models]
-    Models --> Detect[MediaPipe detection]
-    Detect --> Results[VisionResult and package landmark types]
+    Source["Camera, MultiCamera, Video, Image, NetworkStream, ScreenCapture, Replay, or SyntheticInput"] --> Frame["Frame or NumPy image (via AsyncFrameCapture / Sync)"]
+    Frame --> Vision["Vision facade or VisionPipeline"]
+    Vision --> Buffer["FrameBuffer & BoundedFrameQueue"]
+    Vision --> Optional["Optional configured preprocessors"]
+    Optional --> Models["One or more vision models (Hand, Face, Pose, CustomModel)"]
+    Models --> Detect["Backend inference (MediaPipeBackend or CustomBackend)"]
+    Detect --> Results["VisionResult and package landmark types"]
     Results --> Gesture[Optional gesture and event processing]
     Results --> Draw[Model drawing methods]
     Draw --> Output[Annotated image]
@@ -31,10 +31,8 @@ implicit stage in every model run.
 
 ### Input, frame, and pipeline
 
-- `Camera`, `Video`, and `Image` are input adapters. They provide frames to a
-  supplied processing callback.
-- `Frame` wraps an image with frame metadata. The pipeline also accepts raw
-  image arrays for convenience.
+- `BaseInput` implementations — `Camera`, `Video`, `Image`, `MultiCamera`, `NetworkStream` (`RTSPStream`, `HTTPStream`, `IPCamera`), `ScreenCapture`, `ImageDirectory`, `BatchVideoProcessor`, `AsyncFrameCapture`, `FrameReplay`, and `SyntheticInput` — supply `Frame` objects to a callback or `Vision` runner, governed by `StreamConfig`, `ReconnectPolicy`, `FrameRateLimiter`, `TimestampSynchronizer`, and `BoundedFrameQueue` / `DropPolicy`.
+- `Frame` wraps an image with frame metadata (width, height, fps, timestamp, frame ID, source name). `FrameRecorder` captures emitted frames to `.npz` or video files. `VisionPipeline` also accepts raw image arrays for convenience.
 - `VisionPipeline.process()` returns a mapping of model names to results.
   `process_frame()` processes the frame and draws each model's annotations.
 - A pipeline-level preprocessor can transform an image before inference.
@@ -62,11 +60,6 @@ Drawing is separate from the structured result returned by `process()`.
 
 ### Assets and extension points
 
-The package includes hand, face, and pose task assets. `ModelLoader` can
-resolve bundled or local assets; remote assets are an explicit opt-in requiring
-a SHA-256 digest and cache directory. `ModelRegistry` creates model instances
-for the `Vision` facade. Custom processing hooks are available through
-`gestures.core.processors`.
+The package includes hand, face, and pose task assets. `ModelLoader` and `ModelAssetManager` resolve bundled or local assets; remote assets are an explicit opt-in requiring a SHA-256 digest and cache directory. `ModelRegistry`, `BackendRegistry`, and `PluginRegistry` manage model/backend/extension adapters (`MediaPipeBackend` and `CustomBackend` active; additional ML backend classes marked `TODO` in `gestures/core/backend.py`). Custom processing hooks are available through `gestures.core.processors` and `gestures.core.protocols`. Higher-level stages (`gestures.fusion`, `gestures.core.orchestrator`, `gestures.pipeline.engine`, `gestures.drawing.diagnostics`, `gestures.integrations`) consume public contracts strictly without circular dependencies.
 
-For the API inventory, see [features.md](features.md). Runnable library
-examples and checks are in [README.md](README.md).
+For the API inventory, see [features.md](features.md). Runnable examples, guides, and checks are in [README.md](README.md) and [docs/guides.md](docs/guides.md).
