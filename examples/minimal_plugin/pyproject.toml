@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gestures-minimal-plugin"
+version = "0.1.0"
+description = "Minimal external gesture-pack plugin example for the gestures framework."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["gestures>=0.1.0"]
+
+[project.entry-points."gestures.plugins"]
+minimal_hello = "minimal_plugin:create_plugin"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["minimal_plugin*"]
