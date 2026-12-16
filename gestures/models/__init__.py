@@ -8,7 +8,10 @@ without downloading anything manually.  If a user provides a custom
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
+from gestures.models.assets import ModelAssetManager, ModelManifest
+from gestures.models.backends import MediaPipeBackend
 from gestures.models.loader import ModelAsset, ModelLoader
 
 _MODELS_DIR = Path(__file__).parent
@@ -20,6 +23,17 @@ _LOADER = ModelLoader(
         ModelAsset("pose", "pose_landmarker.task"),
     ),
 )
+
+_LAZY_TASK_PATHS: dict[str, str] = {
+    "HAND_LANDMARKER": "hand",
+    "FACE_LANDMARKER": "face",
+    "POSE_LANDMARKER": "pose",
+}
+
+if TYPE_CHECKING:
+    HAND_LANDMARKER: Path
+    FACE_LANDMARKER: Path
+    POSE_LANDMARKER: Path
 
 
 def get_model_path(filename: str) -> Path:
@@ -42,17 +56,21 @@ def get_model_loader() -> ModelLoader:
     return _LOADER
 
 
-# ── Pre-defined bundled model paths ──────────────────────────────
-HAND_LANDMARKER: Path = _LOADER.resolve("hand")
-FACE_LANDMARKER: Path = _LOADER.resolve("face")
-POSE_LANDMARKER: Path = _LOADER.resolve("pose")
+def __getattr__(name: str) -> Path:
+    task = _LAZY_TASK_PATHS.get(name)
+    if task is not None:
+        return _LOADER.resolve(task)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
     "HAND_LANDMARKER",
     "FACE_LANDMARKER",
     "POSE_LANDMARKER",
+    "MediaPipeBackend",
     "ModelAsset",
+    "ModelAssetManager",
     "ModelLoader",
+    "ModelManifest",
     "get_model_loader",
     "get_model_path",
 ]
