@@ -1,31 +1,56 @@
 """Gestures — A universal computer vision gesture recognition library."""
 
 import os
+
 # Suppress noisy TensorFlow / MediaPipe C++ warnings
-os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
 # Suppress Google Logging (used by MediaPipe)
-os.environ['GLOG_minloglevel'] = '2'
+os.environ["GLOG_minloglevel"] = "2"
 # Suppress OpenCV MSMF backend warnings on Windows
-os.environ['OPENCV_LOG_LEVEL'] = 'SILENT'
-os.environ['OPENCV_VIDEOIO_DEBUG'] = '0'
+os.environ["OPENCV_LOG_LEVEL"] = "SILENT"
+os.environ["OPENCV_VIDEOIO_DEBUG"] = "0"
 
 from gestures.core.config import VisionConfig
 from gestures.core.result import VisionResult
 from gestures.core.base_model import BaseVisionModel, Model
+from gestures.core.backend import (
+    BackendCapabilities,
+    BackendInfo,
+    BackendProtocol,
+    BackendRegistry,
+    BaseBackend,
+    BaseONNXBackend,
+    BaseOpenVINOBackend,
+    BasePyTorchBackend,
+    BaseRemoteBackend,
+    BaseTFLiteBackend,
+    CustomBackend,
+    ModelSpec,
+    PlaceholderBackend,
+    create_default_backend_registry,
+)
+from gestures.core.custom_model import CustomModel, CustomVisionModel
 from gestures.core.capabilities import ModelCapabilities
 from gestures.core.types import Landmark, BBox
 from gestures.core.frame import Frame
 from gestures.core.frame_buffer import FrameBuffer
 from gestures.core.tracker import Tracker
 from gestures.core.events import GestureState, GestureEvent, EventManager
-from gestures.core.enums import HandGesture, FaceExpression, PoseAction
-from gestures.core.exceptions import GesturesError, ModelLoadError, DetectionError
+from gestures.core.enums import BackendType, HandGesture, FaceExpression, PoseAction
+from gestures.core.exceptions import (
+    BackendError,
+    GesturesError,
+    ModelLoadError,
+    DetectionError,
+    UnsupportedBackendError,
+)
 from gestures.core.logger import get_logger, enable_file_logging
 from gestures.models import (
     FACE_LANDMARKER,
     HAND_LANDMARKER,
     POSE_LANDMARKER,
+    MediaPipeBackend,
     ModelAsset,
     ModelLoader,
     get_model_loader,
@@ -50,15 +75,44 @@ from gestures.face.face_utils import estimate_head_pose
 from gestures.pose import PoseModel, PoseLandmarks, classify_pose_action
 from gestures.pipeline.pipeline import VisionPipeline
 from gestures.vision import Vision
-from gestures.registry import ModelRegistry, model_registry
-from gestures.input.base import BaseInput
-from gestures.input.camera import Camera
-from gestures.input.video import Video
-from gestures.input.image import Image
+from gestures.registry import ModelRegistry, backend_registry, model_registry
+from gestures.input import (
+    AsyncFrameCapture,
+    BaseInput,
+    BatchVideoProcessor,
+    BoundedFrameQueue,
+    Camera,
+    DropPolicy,
+    FrameRateLimiter,
+    FrameRecorder,
+    FrameReplay,
+    HTTPStream,
+    IPCamera,
+    Image,
+    ImageDirectory,
+    MultiCamera,
+    NetworkStream,
+    RTSPStream,
+    ReconnectPolicy,
+    ScreenCapture,
+    ScreenCaptureError,
+    StreamConfig,
+    StreamError,
+    SyncedFrameBundle,
+    SyntheticInput,
+    TimestampSynchronizer,
+    Video,
+    VideoBatchItemResult,
+)
 
 from gestures.packs.base import GesturePack, GestureDefinition
 
-from gestures.drawing.overlay_drawer import OverlayManager, TextComponent, DynamicTextComponent, UIComponent
+from gestures.drawing.overlay_drawer import (
+    OverlayManager,
+    TextComponent,
+    DynamicTextComponent,
+    UIComponent,
+)
 from gestures.drawing.style import DrawingStyle
 
 from gestures.gesture.feature_extractor import FeatureExtractor, Features
@@ -110,7 +164,24 @@ __all__ = [
     "VisionResult",
     "BaseVisionModel",
     "Model",
+    "CustomModel",
+    "CustomVisionModel",
     "ModelCapabilities",
+    "BackendCapabilities",
+    "BackendInfo",
+    "BackendProtocol",
+    "BaseBackend",
+    "BaseONNXBackend",
+    "BasePyTorchBackend",
+    "BaseTFLiteBackend",
+    "BaseOpenVINOBackend",
+    "BaseRemoteBackend",
+    "CustomBackend",
+    "PlaceholderBackend",
+    "MediaPipeBackend",
+    "BackendRegistry",
+    "ModelSpec",
+    "create_default_backend_registry",
     "Landmark",
     "BBox",
     "Frame",
@@ -120,6 +191,7 @@ __all__ = [
     "GestureEvent",
     "EventManager",
     # Enums
+    "BackendType",
     "HandGesture",
     "FaceExpression",
     "PoseAction",
@@ -127,6 +199,8 @@ __all__ = [
     "GesturesError",
     "ModelLoadError",
     "DetectionError",
+    "BackendError",
+    "UnsupportedBackendError",
     # Models
     "HandModel",
     "HandLandmarks",
@@ -154,6 +228,28 @@ __all__ = [
     "Camera",
     "Video",
     "Image",
+    "DropPolicy",
+    "StreamConfig",
+    "ReconnectPolicy",
+    "BoundedFrameQueue",
+    "FrameRateLimiter",
+    "StreamError",
+    "NetworkStream",
+    "RTSPStream",
+    "HTTPStream",
+    "IPCamera",
+    "SyncedFrameBundle",
+    "TimestampSynchronizer",
+    "MultiCamera",
+    "ScreenCaptureError",
+    "ScreenCapture",
+    "ImageDirectory",
+    "VideoBatchItemResult",
+    "BatchVideoProcessor",
+    "AsyncFrameCapture",
+    "FrameRecorder",
+    "FrameReplay",
+    "SyntheticInput",
     # Packs
     "GesturePack",
     "GestureDefinition",
@@ -184,6 +280,7 @@ __all__ = [
     # Model creation and assets
     "ModelRegistry",
     "model_registry",
+    "backend_registry",
     "ModelAsset",
     "ModelLoader",
     "get_model_loader",

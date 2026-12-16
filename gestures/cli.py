@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 import time
 
-import cv2
 import numpy as np
 
 
@@ -91,7 +91,8 @@ def cmd_demo(args) -> None:
         print(f"Unknown model type '{model_type}'. Choose 'hand', 'face', or 'pose'.")
         return
 
-    vision.camera(camera_id=args.camera, width=args.width, height=args.height).run()
+    with vision:
+        vision.camera(camera_id=args.camera, width=args.width, height=args.height).run()
 
 
 def cmd_benchmark(args) -> None:
@@ -106,25 +107,65 @@ def cmd_benchmark(args) -> None:
     print("Configuration: landmarks and gesture processing enabled.")
     synthetic = np.full((480, 640, 3), 128, dtype=np.uint8)
 
-    models = {
-        "HandModel": HandModel(config=VisionConfig(landmark=True, gesture=True)),
-        "FaceModel": FaceModel(config=VisionConfig(landmark=True, gesture=True)),
-        "PoseModel": PoseModel(config=VisionConfig(landmark=True, gesture=True)),
-    }
+    with ExitStack() as stack:
+        models = {
+            "HandModel": stack.enter_context(HandModel(config=VisionConfig(landmark=True, gesture=True))),
+            "FaceModel": stack.enter_context(FaceModel(config=VisionConfig(landmark=True, gesture=True))),
+            "PoseModel": stack.enter_context(PoseModel(config=VisionConfig(landmark=True, gesture=True))),
+        }
 
-    for name, model in models.items():
-        # Warmup
-        for _ in range(5):
-            model.process(synthetic)
+        for name, model in models.items():
+            # Warmup
+            for _ in range(5):
+                model.process(synthetic)
 
-        start = time.perf_counter()
-        for _ in range(args.frames):
-            model.process(synthetic)
-        elapsed = time.perf_counter() - start
+            start = time.perf_counter()
+            for _ in range(args.frames):
+                model.process(synthetic)
+            elapsed = time.perf_counter() - start
 
-        fps = args.frames / elapsed
-        latency_ms = (elapsed / args.frames) * 1000
-        print(f"  {name:12}: {fps:6.1f} FPS | {latency_ms:5.1f} ms/frame")
+            fps = args.frames / elapsed
+            latency_ms = (elapsed / args.frames) * 1000
+            print(f"  {name:12}: {fps:6.1f} FPS | {latency_ms:5.1f} ms/frame")
+
+
+def cmd_plugins(args) -> None:
+    """List or validate registered/entry-point plugins (opt-in)."""
+    from gestures.plugins import PluginRegistry, discover_entry_point_plugins, run_plugin_conformance
+
+    registry = PluginRegistry()
+    if getattr(args, "discover", False):
+        discover_entry_point_plugins(registry, allow_untrusted=getattr(args, "allow_untrusted", False))
+
+    action = getattr(args, "plugins_command", "list")
+    manifests = registry.list_manifests()
+    if action == "list":
+        if not manifests:
+            print("No plugins registered.")
+            return
+        for manifest in manifests:
+            print(f"{manifest.name} {manifest.version} [{manifest.extension_point}]")
+        return
+
+    if action == "check":
+        if not manifests:
+            print("No plugins to check.")
+            return
+        failures = 0
+        for manifest in manifests:
+            try:
+                instance = registry.activate(manifest.name, allow_untrusted=getattr(args, "allow_untrusted", False))
+                result = run_plugin_conformance(manifest, instance)
+                status = "PASS" if result.passed else "FAIL"
+                print(f"{status}: {manifest.name} [{manifest.extension_point}]")
+                for err in result.errors:
+                    print(f"  - {err}")
+                if not result.passed:
+                    failures += 1
+            finally:
+                registry.deactivate(manifest.name)
+        if failures:
+            raise SystemExit(1)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -153,6 +194,16 @@ def main(argv: list[str] | None = None) -> None:
     bench_parser = subparsers.add_parser("benchmark", help="Benchmark model inference speed")
     bench_parser.add_argument("--frames", type=_positive_int, default=60, help="Number of benchmark iterations")
 
+    # Plugins
+    plugins_parser = subparsers.add_parser("plugins", help="Inspect or validate explicit gesture plugins")
+    plugins_sub = plugins_parser.add_subparsers(dest="plugins_command")
+    p_list = plugins_sub.add_parser("list", help="List plugins")
+    p_list.add_argument("--discover", action="store_true", help="Opt in to scanning entry points")
+    p_list.add_argument("--allow-untrusted", action="store_true", help="Allow trusted_in_process=False plugins")
+    p_check = plugins_sub.add_parser("check", help="Run conformance checks on plugins")
+    p_check.add_argument("--discover", action="store_true", help="Opt in to scanning entry points")
+    p_check.add_argument("--allow-untrusted", action="store_true", help="Allow trusted_in_process=False plugins")
+
     args = parser.parse_args(argv)
     if args.command == "info":
         cmd_info(args)
@@ -162,9 +213,14 @@ def main(argv: list[str] | None = None) -> None:
         cmd_demo(args)
     elif args.command == "benchmark":
         cmd_benchmark(args)
+    elif args.command == "plugins":
+        cmd_plugins(args)
     else:
         parser.print_help()
 
 
 if __name__ == "__main__":
     main()
+
+
+__all__ = ["cmd_benchmark", "cmd_demo", "cmd_info", "cmd_plugins", "cmd_test_cam", "main"]
