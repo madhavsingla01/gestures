@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Any
-
+from gestures.core.protocols import TemporalClassifierProtocol
 from gestures.gesture.classifier import ClassificationResult
 from gestures.gesture.feature_extractor import Features
 from gestures.temporal.buffer import FeatureFrame, TemporalBuffer
@@ -13,7 +11,14 @@ from gestures.temporal.buffer import FeatureFrame, TemporalBuffer
 class TemporalGestureEngine:
     """Maintain independent feature histories for every tracked object."""
 
-    def __init__(self, classifier: Any, *, buffer_size: int = 30) -> None:
+    def __init__(
+        self,
+        classifier: TemporalClassifierProtocol,
+        *,
+        buffer_size: int = 30,
+    ) -> None:
+        if buffer_size < 1:
+            raise ValueError("buffer_size must be at least 1.")
         self.classifier = classifier
         self.buffer_size = buffer_size
         self.buffers: dict[int, TemporalBuffer] = {}
@@ -29,14 +34,16 @@ class TemporalGestureEngine:
         buffer = self.buffers.setdefault(track_id, TemporalBuffer(self.buffer_size))
         buffer.push(features, timestamp=timestamp)
         sequence = buffer.last()
-        min_frames = getattr(self.classifier, "min_frames", 1)
-        if len(sequence) < min_frames:
+
+        if not isinstance(self.classifier, TemporalClassifierProtocol):
+            raise TypeError(
+                "Temporal classifiers must implement TemporalClassifierProtocol "
+                "(min_frames and classify_sequence)."
+            )
+        if len(sequence) < self.classifier.min_frames:
             return ClassificationResult(label="UNKNOWN", confidence=0.0)
 
-        classify = getattr(self.classifier, "classify_sequence", None)
-        if not callable(classify):
-            raise TypeError("Temporal classifiers must define classify_sequence(sequence).")
-        result = classify(sequence)
+        result = self.classifier.classify_sequence(sequence)
         if not isinstance(result, ClassificationResult):
             raise TypeError("Temporal classifiers must return ClassificationResult.")
         return result
@@ -51,3 +58,6 @@ class TemporalGestureEngine:
         for track_id in list(self.buffers):
             if track_id not in current_ids:
                 del self.buffers[track_id]
+
+
+__all__ = ["TemporalGestureEngine"]

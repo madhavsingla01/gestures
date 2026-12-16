@@ -5,15 +5,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from gestures.temporal.buffer import FeatureFrame
+from gestures.temporal.trajectory import sequence_positions
 
 
 def _wrist_positions(sequence: Sequence[FeatureFrame]) -> list[tuple[float, float, float]]:
-    positions = []
-    for frame in sequence:
-        wrist = frame.features.positions.get("wrist")
-        if wrist is not None:
-            positions.append(wrist)
-    return positions
+    return [pos for _, pos in sequence_positions(sequence, position_key="wrist", require_timestamp=False)]
 
 
 def swipe_left(sequence: Sequence[FeatureFrame], *, min_distance: float = 0.15) -> bool:
@@ -53,3 +49,6 @@ def wave(
         if next_direction:
             direction = next_direction
     return reversals >= min_reversals
+
+
+__all__ = ["swipe_left", "swipe_right", "wave"]

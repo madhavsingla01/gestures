@@ -1,10 +1,14 @@
 """Feature extraction from raw landmarks for gesture recognition."""
 
-import math
 import time
 from dataclasses import dataclass, field
 from collections import deque
-from gestures.core.types import Landmark
+
+from typing import Any
+
+from gestures.core.clock import Clock, WallClock
+from gestures.core.geometry import angle_2d
+
 
 @dataclass
 class Features:
@@ -16,17 +20,6 @@ class Features:
     positions: dict[str, tuple[float, float, float]] = field(default_factory=dict)
     velocities: dict[str, float] = field(default_factory=dict)
 
-def _angle_at(a: Landmark, b: Landmark, c: Landmark) -> float:
-    """Angle at point b formed by segments b→a and b→c, in degrees."""
-    ba_x, ba_y = a.x - b.x, a.y - b.y
-    bc_x, bc_y = c.x - b.x, c.y - b.y
-    dot = ba_x * bc_x + ba_y * bc_y
-    mag = math.hypot(ba_x, ba_y) * math.hypot(bc_x, bc_y)
-    if mag == 0:
-        return 0.0
-    cos_angle = max(-1.0, min(1.0, dot / mag))
-    return math.degrees(math.acos(cos_angle))
-
 class FeatureExtractor:
     """
     Transforms raw Landmarks into high-level mathematical Features (spatial + temporal).
@@ -35,9 +28,10 @@ class FeatureExtractor:
     features like velocity, which are required for Dynamic Gestures (swipes, waves).
     """
     
-    def __init__(self, history_size: int = 5):
-        self.history = deque(maxlen=history_size)
+    def __init__(self, history_size: int = 5, *, clock: Clock | None = None):
+        self.history: deque[Any] = deque(maxlen=history_size)
         self._last_time: float | None = None
+        self.clock: Clock = WallClock() if clock is None else clock
 
     def extract(self, landmarks, timestamp: float | None = None) -> Features:
         """
@@ -48,7 +42,7 @@ class FeatureExtractor:
             landmarks: The current frame's landmarks.
             timestamp: Optional capture timestamp for deterministic velocity.
         """
-        now = time.time() if timestamp is None else float(timestamp)
+        now = float(self.clock.now()) if timestamp is None else float(timestamp)
         dt = (now - self._last_time) if self._last_time is not None else 1.0
         dt = max(dt, 1e-6)  # prevent division by zero
         self._last_time = now
@@ -71,11 +65,11 @@ class FeatureExtractor:
             feats.distances["wrist_to_pinky"] = landmarks.wrist.distance_to(landmarks.pinky_tip)
             
             # --- 2. SPATIAL: ANGLES ---
-            feats.angles["index_bend"] = _angle_at(landmarks.index_mcp, landmarks.index_pip, landmarks.index_tip)
-            feats.angles["middle_bend"] = _angle_at(landmarks.middle_mcp, landmarks.middle_pip, landmarks.middle_tip)
-            feats.angles["ring_bend"] = _angle_at(landmarks.ring_mcp, landmarks.ring_pip, landmarks.ring_tip)
-            feats.angles["pinky_bend"] = _angle_at(landmarks.pinky_mcp, landmarks.pinky_pip, landmarks.pinky_tip)
-            feats.angles["thumb_bend"] = _angle_at(landmarks.thumb_mcp, landmarks.thumb_ip, landmarks.thumb_tip)
+            feats.angles["index_bend"] = angle_2d(landmarks.index_mcp, landmarks.index_pip, landmarks.index_tip)
+            feats.angles["middle_bend"] = angle_2d(landmarks.middle_mcp, landmarks.middle_pip, landmarks.middle_tip)
+            feats.angles["ring_bend"] = angle_2d(landmarks.ring_mcp, landmarks.ring_pip, landmarks.ring_tip)
+            feats.angles["pinky_bend"] = angle_2d(landmarks.pinky_mcp, landmarks.pinky_pip, landmarks.pinky_tip)
+            feats.angles["thumb_bend"] = angle_2d(landmarks.thumb_mcp, landmarks.thumb_ip, landmarks.thumb_tip)
             
             # --- 3. SPATIAL: RATIOS ---
             feats.ratios["index_stretch"] = feats.distances["wrist_to_index"] / (landmarks.wrist.distance_to(landmarks.index_mcp) + 1e-6)
@@ -119,3 +113,6 @@ class FeatureExtractor:
         self.history.append(landmarks)
         
         return feats
+
+
+__all__ = ["Features", "FeatureExtractor"]
