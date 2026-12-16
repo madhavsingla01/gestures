@@ -8,15 +8,21 @@ trained ML classifier for production accuracy.
 
 from __future__ import annotations
 
-from gestures.packs.base import GestureDefinition, GesturePack
-from gestures.packs.hand._helpers import (
+from gestures.hand.hand_geometry import (
     dist, tips_touching, angle,
-    WRIST, THUMB_TIP, THUMB_MCP, THUMB_IP, THUMB_CMC,
-    INDEX_MCP, INDEX_PIP, INDEX_DIP, INDEX_TIP,
-    MIDDLE_MCP, MIDDLE_PIP, MIDDLE_DIP, MIDDLE_TIP,
-    RING_MCP, RING_PIP, RING_DIP, RING_TIP,
-    PINKY_MCP, PINKY_PIP, PINKY_DIP, PINKY_TIP,
+    WRIST, THUMB_TIP, THUMB_MCP, THUMB_CMC,
+    INDEX_MCP, INDEX_PIP, INDEX_TIP,
+    MIDDLE_MCP, MIDDLE_TIP,
+    RING_TIP,
+    PINKY_TIP,
 )
+from gestures.hand.hand_gesture import (
+    is_call_me,
+    is_four,
+    is_ok_sign,
+    is_three,
+)
+from gestures.packs.base import GestureDefinition, GesturePack
 
 _CAT = "asl"
 
@@ -30,10 +36,6 @@ def _a(lm, fs):
     if fs == [True, False, False, False, False]:
         return abs(lm[THUMB_TIP].y - lm[THUMB_MCP].y) < 0.06
     return False
-
-def _b(lm, fs):
-    """B: Four fingers straight up, thumb tucked across palm."""
-    return fs == [False, True, True, True, True]
 
 def _c(lm, fs):
     """C: Curved hand (all fingers partially curled — tips close to each other)."""
@@ -63,12 +65,6 @@ def _e(lm, fs):
             for tip in [INDEX_TIP, MIDDLE_TIP, RING_TIP, PINKY_TIP]
         ) / 4
         return avg_dist < 0.10
-    return False
-
-def _f(lm, fs):
-    """F: Thumb + index touching (OK-like), middle+ring+pinky up."""
-    if tips_touching(lm, THUMB_TIP, INDEX_TIP, 0.07):
-        return fs[2] and fs[3] and fs[4]
     return False
 
 def _g(lm, fs):
@@ -172,10 +168,6 @@ def _v(lm, fs):
         return gap > 0.05
     return False
 
-def _w(lm, fs):
-    """W: Index + middle + ring extended and spread."""
-    return fs == [False, True, True, True, False]
-
 def _x(lm, fs):
     """X: Index finger hooked/bent (approx — tip close to DIP)."""
     if not fs[1] and not fs[2] and not fs[3] and not fs[4]:
@@ -183,21 +175,17 @@ def _x(lm, fs):
         return dist(lm[INDEX_TIP], lm[WRIST]) > dist(lm[MIDDLE_TIP], lm[WRIST])
     return False
 
-def _y(lm, fs):
-    """Y: Thumb + pinky extended."""
-    return fs == [True, False, False, False, True]
-
 
 # ═══════════════════════════════════════════════════════════════════
 #  Gesture definitions
 # ═══════════════════════════════════════════════════════════════════
 
 A = GestureDefinition("A", _a, display_name="A", category=_CAT)
-B = GestureDefinition("B", _b, display_name="B", category=_CAT)
+B = GestureDefinition("B", is_four, display_name="B", category=_CAT)
 C = GestureDefinition("C", _c, display_name="C", category=_CAT, description="approx")
 D = GestureDefinition("D", _d, display_name="D", category=_CAT)
 E = GestureDefinition("E", _e, display_name="E", category=_CAT, description="approx")
-F = GestureDefinition("F", _f, display_name="F", category=_CAT)
+F = GestureDefinition("F", is_ok_sign, display_name="F", category=_CAT)
 G = GestureDefinition("G", _g, display_name="G", category=_CAT)
 H = GestureDefinition("H", _h, display_name="H", category=_CAT)
 I = GestureDefinition("I", _i, display_name="I", category=_CAT)
@@ -213,9 +201,9 @@ S = GestureDefinition("S", _s, display_name="S", category=_CAT, description="app
 T = GestureDefinition("T", _t, display_name="T", category=_CAT, description="approx")
 U = GestureDefinition("U", _u, display_name="U", category=_CAT)
 V = GestureDefinition("V", _v, display_name="V", category=_CAT)
-W = GestureDefinition("W", _w, display_name="W", category=_CAT)
+W = GestureDefinition("W", is_three, display_name="W", category=_CAT)
 X = GestureDefinition("X", _x, display_name="X", category=_CAT, description="approx")
-Y = GestureDefinition("Y", _y, display_name="Y", category=_CAT)
+Y = GestureDefinition("Y", is_call_me, display_name="Y", category=_CAT)
 
 # Note: J and Z require motion (dynamic gestures) and are not included.
 
@@ -234,3 +222,9 @@ pack = GesturePack("asl", [
     # Simple state patterns
     I, V, W, B, Y,
 ])
+
+__all__ = [
+    "pack",
+    "A", "B", "C", "D", "E", "F", "G", "H", "I",
+    "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y",
+]

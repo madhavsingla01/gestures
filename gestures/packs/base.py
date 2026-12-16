@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Any, TYPE_CHECKING
 
+from gestures.packs.manifest import PackManifest
+
 if TYPE_CHECKING:
     from gestures.core.types import Landmark
 
@@ -60,9 +62,20 @@ class GesturePack:
         model = HandModel(config=cfg, gesture_pack=combined)
     """
 
-    def __init__(self, name: str, gestures: list[GestureDefinition]) -> None:
+    def __init__(
+        self,
+        name: str,
+        gestures: list[GestureDefinition],
+        *,
+        manifest: PackManifest | None = None,
+    ) -> None:
         self.name = name
         self._gestures: list[GestureDefinition] = list(gestures)
+        self.manifest = manifest
+
+    def with_manifest(self, manifest: PackManifest) -> GesturePack:
+        """Return a shallow copy of this pack with ``manifest`` attached."""
+        return GesturePack(self.name, self._gestures, manifest=manifest)
 
     # ── Combination ──────────────────────────────────────────────
 
@@ -131,3 +144,6 @@ class GesturePack:
             except (IndexError, AttributeError):
                 continue
         return UNKNOWN
+
+
+__all__ = ["GestureDefinition", "GesturePack", "UNKNOWN"]

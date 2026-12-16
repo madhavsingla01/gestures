@@ -63,3 +63,14 @@ pack = GesturePack(
         NEUTRAL,
     ],
 )
+
+__all__ = [
+    "pack",
+    "SMILE",
+    "SURPRISE",
+    "SAD",
+    "BLINK",
+    "WINK_LEFT",
+    "WINK_RIGHT",
+    "NEUTRAL",
+]

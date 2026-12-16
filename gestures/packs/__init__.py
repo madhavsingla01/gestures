@@ -10,19 +10,29 @@ Each object is also available from its canonical module under
 """
 
 from gestures.packs.base import GestureDefinition, GesturePack, UNKNOWN
-from gestures.packs import face, pose
-from gestures.packs.hand import numbers, static
+from gestures.packs import face, interaction, pose
+from gestures.packs.discovery import create_default_pack_registry, default_pack_registry
+from gestures.packs.hand import dynamic, numbers, static
 from gestures.packs.hand.alphabets import asl
 from gestures.packs.hand.mudras import basic as mudras
+from gestures.packs.manifest import PackConformanceReport, PackManifest, PackRegistry, validate_pack_conformance
 
 __all__ = [
     "GestureDefinition",
     "GesturePack",
+    "PackConformanceReport",
+    "PackManifest",
+    "PackRegistry",
     "UNKNOWN",
+    "create_default_pack_registry",
+    "default_pack_registry",
+    "dynamic",
     "static",
     "numbers",
     "asl",
     "mudras",
+    "interaction",
     "face",
     "pose",
+    "validate_pack_conformance",
 ]

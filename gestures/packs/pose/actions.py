@@ -48,3 +48,15 @@ pack = GesturePack(
         STANDING,
     ],
 )
+
+__all__ = [
+    "pack",
+    "HANDS_UP",
+    "T_POSE",
+    "LEFT_ARM_UP",
+    "RIGHT_ARM_UP",
+    "ARMS_CROSSED",
+    "SQUAT",
+    "SITTING",
+    "STANDING",
+]
